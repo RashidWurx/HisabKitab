@@ -1,5 +1,7 @@
 # Decisions
 
+A log in date order. Entries marked *(superseded)* no longer describe the app.
+
 ## 2026-11-24: Phase 1
 1. **`material_ui` imports.** Flutter 3.50 split Material into the `material_ui` package and the `flutter create` template imports it. We follow the template.
 2. **Plain Riverpod providers, no code generation.** Dropped `riverpod_generator`. Less build time and fewer moving parts. Drift still uses build_runner.
@@ -11,7 +13,7 @@
 8. **Amounts in the UI are 1 rupee = 100 paisa**, parsed with up to 2 decimals.
 9. **Number grouping**: standard `12,500` / `1,250,000` (not lakh grouping), as in the spec example.
 10. **sqlite3 comes through `drift_flutter`**; the old `sqlite3_flutter_libs` plugin is end-of-life and not a direct dependency.
-12. **Visual design follows `designs/UI Screens/`** (5 reference mockups). Palette: cream `#F9F3E8` background, navy `#112E4E` primary (hero card `#183858`, mid `#2A4E76`, soft `#5C7C9F`), borders `#E6E0D8`, ink `#0B1F3A`. Green/red via `AppColors`. Outlined cards, 12-14px radius, full-width 52px navy buttons, bottom sheets with drag handle, "+" FAB centered over the nav. Dark mode is a navy version of the same palette. Match these mockups when building each screen.
+12. **Visual design follows `designs/UI Screens/`** (5 reference mockups). Palette: cream `#F9F3E8` background, navy `#112E4E` primary (hero card `#183858`, mid `#2A4E76`, soft `#5C7C9F`), borders `#E6E0D8`, ink `#0B1F3A`. Green/red via `AppColors`. Outlined cards, 12-14px radius, full-width 52px navy buttons, bottom sheets with drag handle, "+" FAB centered over the nav. Dark mode is a navy version of the same palette. *(Dark mode superseded by 61.)* Match these mockups when building each screen.
 11. **Schema snapshots** live in `drift_schemas/` for migration tests.
 13. **Android build settings**: `compileSdk = 37` and core library desugaring are required by flutter_local_notifications. Gradle memory lowered to `-Xmx3G` (8G caused JVM/Dart crashes on this 16 GB PC).
 14. **Package id** is `com.hisaab.hisaab`. An older app with the same id (higher version code) was on the test phone and was replaced on first install.
@@ -20,11 +22,11 @@
 15. **Inactive vs archived.** `status = inactive`: hidden from pickers (shown behind "Show inactive"), still in lists and always counted in balances. `isArchived`: also moved to an "Archived" section of the manager lists, hidden from pickers; still counted in balances. "Other money" can be neither.
 16. **Account "money in / out" and period income/expense** count only `income` and `expense` transactions. Transfers and lend/borrow/repay change balances but are never income or expense. Account net = in - out; margin = net / in.
 17. **Source "received / spent"** = income and expense allocations tagged to that source in the period; "left now" = the source's balance across all accounts.
-18. **Balances in SQL.** One query unions allocation movements (+ for income/borrow_in/repay_in, - for expense/lend_out/repay_out, transfers - from / + to), opening splits, and the unsplit opening remainder tagged "Other money". An independent transactions-only query is tested to equal it.
+18. **Balances in SQL.** One query unions allocation movements (+ for income/borrow_in/repay_in, - for expense/lend_out/repay_out, transfers - from / + to), opening splits, and the unsplit opening remainder tagged "Other money". An independent transactions-only query is tested to equal it. (Money-in types now include `passIn`.)
 19. **Editing amount**: one allocation follows the amount; if split, Save is disabled until the split is fixed. Edit previews exclude the transaction's own effect (`balancesWithout`).
 20. **Delete + undo**: repository returns a snapshot (transaction + allocations); undo re-saves it.
 21. **Deleting** an account/source/category with data is blocked and offers archive or move. Categories ask which category receives the transactions.
-22. **Phase 4 items** (Lend, Borrow, Expected cash in) are disabled in quick add. Notification permission is requested in Phase 6, not onboarding.
+22. **Phase 4 items** (Lend, Borrow, Expected cash in) are disabled in quick add. Notification permission is requested in Phase 6, not onboarding. *(Superseded: both features exist; onboarding asks for permission.)*
 23. **Settings** live in `app_settings` (`ask_source_each_expense`, `onboarding_done`, `month_start_day`, `theme_mode`). The router redirects to onboarding until `onboarding_done`.
 24. **Git on Windows**: commit messages with here-strings must be sent from PowerShell (not Bash), otherwise a stray `@` ends up in the message.
 
@@ -49,7 +51,7 @@
 40. **Savings** is the existing savings account type + goal on the account; "Add to savings" / "Withdraw" are transfers opened with `?to=` / `?from=`.
 41. **Reminder pre-fill**: `/transaction/new/expense?amount=<paisa>&category=..&account=..`.
 ## 2026-11-25: Phase 6
-42. **ReminderScheduler** = pure planner (`planReminders`, tested) + plugin wrapper. It re-plans on app start, on resume and (debounced 1.2 s) after any change to dues, subscriptions, reminders, sources, accounts, people or settings; it cancels only PENDING notifications, then schedules the nearest 60. Android uses `inexactAllowWhileIdle` (no exact-alarm permission); the plugin's boot receiver re-creates alarms after a reboot.
+42. **ReminderScheduler** = pure planner (`planReminders`, tested) + plugin wrapper. It re-plans on app start, on resume and (debounced 1.2 s) after any change to dues, subscriptions, reminders, sources, accounts, people or settings; it cancels only PENDING notifications, then schedules the nearest 60. Android used `inexactAllowWhileIdle` *(superseded by 62: exact alarms when allowed)*; the plugin's boot receiver re-creates alarms after a reboot.
 43. **Defaults**: 9:00 AM, 1 day before and on the day (dues, paydays, subscriptions); overdue nudges daily from the day after the due date (3 ahead); backup reminder after 7 days; each due can override with its own date/time and repeat; each subscription with its own days-before; custom reminders use their own time.
 44. **Tap routing**: payload `due:<id>` / `sub:<id>` / `reminder:<id>` / `backup` / `test`. Due notifications have "Received" and "Extend" buttons that open the Mark received / Extend sheets. A reminder with an amount/category/account opens Add expense pre-filled.
 45. **Phone-specific**: on TECNO/HiOS (and similar) a scheduled notification arrived while the app was in the foreground but NOT while it was in the background, even with battery optimisation off. The Notifications screen explains this and links to the app's system settings (battery, autostart). The user must allow background activity for reliable reminders.
@@ -63,7 +65,7 @@
 ## 2026-11-26: period, borrowed money, planned payments
 52. **Home period is saved** (`home_period` setting: a `PeriodKind` name or `custom:<start>:<end>`). Account and source detail pages keep their own temporary period.
 53. **Home total = money in accounts minus open borrowed dues** (`LedgerService.netBalance`), so it can be negative. Account balances, allocations and the `borrow_in` transaction are unchanged. A line under the total shows both numbers while something is owed.
-54. **A custom reminder with an amount is a planned payment.** No expense exists until the user records it ("Paid" opens Add expense pre-filled; `ReminderRepository.recordPaid` saves the expense and closes that occurrence in one DB transaction). It never rolls forward by itself, stays in Upcoming while unpaid, and is nudged using the overdue settings. Notification payload `pay:<id>`. Planned payments are not part of the Home total or the "To pay" amount.
+54. **A custom reminder with an amount is a planned payment.** No expense exists until the user records it ("Paid" opens Add expense pre-filled; `ReminderRepository.recordPaid` saves the expense and closes that occurrence in one DB transaction). It never rolls forward by itself, stays in Upcoming while unpaid, and is nudged using the overdue settings. Notification payload `pay:<id>`. Planned payments are not part of the Home total or the "To pay" amount. *("Paid opens Add expense" superseded by 59.)*
 
 ## 2026-11-27: 3rd party money
 55. **Money borrowed from one person for another** is its own record (`pass_throughs` + `pass_entries`, schema v4), not a due. Chosen with the user: it can travel through an account or straight between the two; it shows in its own Home card; paying the lender before collecting is allowed (the other person then owes the user); returns can be in parts, with separate "collect by" and "return by" dates.
@@ -74,3 +76,11 @@
 ## 2026-11-28: planned payment and Activity fixes
 59. **Planned payments have no on/off switch** (it was mistaken for "paid" and hid the item). "Mark paid" opens a confirm sheet; `ReminderRepository.payNow` records the expense in one step. A switched-off payment can be restored from Reminders & payments.
 60. **Activity lists every movement of money**, including 3rd party money passed directly between two people (shown neutral; it does not change the day's net). Opening balances are not movements and are not listed.
+
+## Recorded later (2026-11-28), for work done 2026-11-26 to 28
+61. **Dark mode is pure black, white and grey** (user request). Account/source/category colours show white in dark mode.
+62. **Loud reminders:** channel id encodes the sound choice (Android channel sounds cannot change), alarm stream and keep-ringing options, system ringtone picker, exact alarms when the user allows them, otherwise inexact. Android only; iPhone uses the default sound.
+63. **Missed reminders** come from `notification_log`: past and unhandled rows. "In 1 hour" makes a snooze row.
+64. **Biometric loop fix:** lifecycle pause/resume during and for 2 seconds after a biometric prompt is ignored.
+65. **SaveBar** pads itself above the keyboard (a Scaffold does not lift its bottom bar) and offers Hide keyboard (the iOS number pad has none).
+66. **iPhone builds** run on GitHub Actions (`macos-15-intel`; the arm64 queue did not start), unsigned `.ipa`, installed with Sideloadly. A repo-only SSH deploy key is used to push.

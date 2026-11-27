@@ -2,25 +2,34 @@
 
 ## Code
 - Feature-first: `lib/features/<feature>/{data,domain,presentation}`; shared code in `lib/core/`.
-- Money is `int` paisa. Format with `Money.format`, parse with `Money.parse`. No `double` money, ever.
-- No money maths in widgets. Balances and totals come from `LedgerService` / DAO queries.
-- Colours: use `context.appColors` (positive/negative/pending/partial/overdue/settled). Never hard-code green/red.
-- Saving a transaction + allocations = one `db.transaction(...)`.
-- Dates use the device's local time zone. Due dates are date-only in meaning (store midnight local).
-- Riverpod providers are plain (`Provider`, `StreamProvider`, `NotifierProvider`), no codegen.
-- Imports: `package:material_ui/material_ui.dart` for Material widgets.
-
-## Database
-- Change a table: bump `schemaVersion`, add an `onUpgrade` step, run `dart run build_runner build`, then `dart run drift_dev schema dump lib/core/database/app_database.dart drift_schemas/`.
-- Never store balances or due status.
-
-## Git
-- One commit per finished step. Message style: `phase N: short description` (imperative, lower-case after the colon).
-- Do not commit `build/`, `.dart_tool/`, secrets, keystores or `google-services` files.
-
-## Quality gate (end of every phase)
-`flutter analyze` clean, `flutter test` passing, docs updated, committed.
+- Money is `int` paisa (`Money.format`, `Money.parse`). No `double` money.
+- No money maths in widgets.
+- Colours: `context.appColors` for money and status; `BrandContext` (`tone`, `accentFill`, `onAccent`, `heroGradient`, `series`) for anything that differs by theme.
+- A transaction and its allocations are saved in one `db.transaction(...)`.
+- Dates use local time. Due dates are date-only in meaning (local midnight).
+- Plain Riverpod providers, no codegen. Import `package:material_ui/material_ui.dart`.
 
 ## UI
-- Big readable numbers, light animations, friendly empty states with an action button.
-- Status chips: pending amber, partial blue, overdue red, settled green.
+- Big readable numbers, friendly empty states with an action, status chips (pending amber, partial blue, overdue red, settled green).
+- Forms: `SaveBar` as `bottomNavigationBar` (it stays above the keyboard) and `keyboardDismissBehavior: onDrag`.
+- Dialogs with text fields use `showTextDialog`. Inside a bottom sheet show errors in the sheet or a dialog (a snackbar hides behind it).
+- Never use an on/off switch where the user may read it as "done" / "paid"; give the action its own button.
+- Performance: cached `ThemeData`, zero theme animation, lazy lists, `RepaintBoundary` on charts. Judge smoothness on a release build.
+- New screens go into `test/ui/dark_mode_test.dart`.
+
+## Adding a money feature
+- New `TransactionType`: update `moneyInTypes` / `moneyOutTypes` AND the SQL type lists in `LedgerService` (two places), then check Activity, the transaction tile and `openTransaction`.
+- New notification payload: router (`routeForPayload`), scheduler buttons, `resolveGone`, coordinator reschedule listener.
+- New table: also `deleteAllData`, backup record counts, delete guards.
+
+## Database
+See the steps in `CLAUDE.md`. Never store balances or due status. Never rename an enum value without a migration.
+
+## Git
+- One commit per finished step, short imperative message (`feat:`, `fix:`, `docs:`).
+- On Windows send multi-line messages from PowerShell with a single-quoted here-string.
+- Never commit `build/`, `.dart_tool/`, secrets or keystores.
+- Do not push without the user's yes (a push builds the iPhone app).
+
+## Quality gate
+`flutter analyze` clean, `flutter test` passing, docs updated, committed.

@@ -11,8 +11,8 @@ import 'package:timezone/timezone.dart' as tz;
 import '../domain/notification_models.dart';
 
 /// Called when the user taps a notification (or one of its buttons).
-/// [action]: `receive` / `extend` (dues), `pay` (subscription), `done` and
-/// `snooze` (all), otherwise null. [id] is the notification id.
+/// [action]: `receive` / `extend` (dues), `pay` (subscription), `paid` (planned
+/// payment), `open` (3rd party), `done` and `snooze`, otherwise null. [id] is the notification id.
 typedef NotificationTapHandler =
     void Function(String payload, String? action, int? id);
 
@@ -24,8 +24,8 @@ const _flagInsistent = 4;
 
 /// Talks to the phone. Schedules the planned reminders: cancel all, then
 /// schedule the nearest 60 (iOS keeps only 64 pending; Android uses the same
-/// logic). Android uses inexact scheduling so no exact-alarm permission is
-/// needed; the plugin re-creates scheduled alarms after a reboot.
+/// logic). Android uses exact alarms when the user allows them (otherwise
+/// inexact); the plugin re-creates scheduled alarms after a reboot.
 class ReminderScheduler {
   ReminderScheduler({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();

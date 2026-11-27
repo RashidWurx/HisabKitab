@@ -2,30 +2,31 @@
 
 Offline personal finance app for Android and iPhone, for people with several income sources. It shows where money comes from, which account it lands in, where it is spent, what is left, who owes what, and what is coming up. Reminders everywhere.
 
-**Read first:** `docs/PROJECT_STATE.md` (where we are), `docs/FEATURE_MAP.md`, `docs/DECISIONS.md`, `docs/CONVENTIONS.md`. The full product spec is in `docs/SPEC.md`.
+**Read first:** `docs/PROJECT_STATE.md` (where we are). Then as needed: `docs/FEATURE_MAP.md` (code map), `docs/CONVENTIONS.md`, `docs/DECISIONS.md` (why), `docs/SPEC.md` (original spec; later decisions win).
 
 ## Rules that never change
-- 100% offline. All data is in a local SQLite (Drift) database. No server, no login, no analytics, no ads. The only internet use is manual backup/restore to the user's own Google Drive (Android) or iCloud (iPhone).
-- Currency: PKR only. Show `Rs 12,500` (decimals only if present, negatives `-Rs 2,000`).
-- Money is stored as integer paisa (amount x 100). Never `double` for money.
-- Colour rule: positive / money in = green, negative / money out = red, everywhere, via `AppColors` (theme extension).
-- Balances are always computed from transactions, never stored. All balances and totals (including per-source balances from allocations) come from one place (`LedgerService` / DAO queries). Never calculate money in widgets.
-- Every transaction has allocations (`transaction_allocations`) that sum exactly to its amount. A transaction and its allocations are saved in one DB transaction.
-- The sum of source balances in an account always equals that account's balance.
-- Due status is computed from the current due date and payments, never stored. `due_events` is append-only (notes can be edited with an "edited" mark).
-- Everything the user creates (sources, accounts, categories, people, transactions) can be edited, archived and deleted (with the edge-case rules in the spec, section 11).
-- Use the device's local time zone for all dates and reminders.
-- No runtime font downloads. System font or bundled asset only.
+- 100% offline. All data is in a local SQLite (Drift) database. No server, login, analytics or ads. The only internet use is manual backup/restore to the user's own Google Drive (Android) or iCloud (iPhone).
+- PKR only: `Rs 12,500` (decimals only if present, negatives `-Rs 2,000`).
+- Money is integer paisa (x 100). Never `double` for money.
+- Green = money in / positive, red = money out / negative, via `AppColors` (theme extension).
+- Light theme is cream + navy. **Dark theme is pure black, white and grey** (only money and status colours keep hue); use the `BrandContext` helpers, never navy constants, in widgets.
+- Balances are computed from transactions, never stored. All money maths lives in `LedgerService` / repositories / DAO queries, never in widgets.
+- Every transaction has allocations (`transaction_allocations`) that sum exactly to its amount, saved in one DB transaction. Source balances in an account always sum to the account balance.
+- **Every movement of money must appear in Activity.**
+- Home total = included account balances - borrowed money still owed - 3rd party money being held.
+- Planned payments and expected money change nothing until the user marks them paid / received.
+- Due status is computed, never stored. `due_events` is append-only (notes editable with an "edited" mark).
+- Everything the user creates can be edited and archived or deleted (spec section 11; known gaps in PROJECT_STATE).
+- Device local time zone for all dates and reminders. No runtime font downloads.
 
 ## Stack
-Flutter (latest stable), Dart 3, Material 3 (`material_ui` imports, see DECISIONS), Riverpod, Drift, go_router, fl_chart, intl, flutter_local_notifications + timezone + flutter_timezone, local_auth, flutter_secure_storage, google_sign_in + googleapis, archive, share_plus, file_picker, path_provider, uuid.
+Flutter 3.50.0 stable (the CI pins it), Dart 3.14, Material 3 via `package:material_ui/material_ui.dart`, Riverpod 3 (no codegen), Drift (schema v4), go_router, fl_chart, flutter_local_notifications, local_auth, flutter_secure_storage. Versions are in `pubspec.yaml`; check pub.dev before adding or upgrading. Feature-first: `lib/features/<feature>/{data,domain,presentation}`, shared code in `lib/core/`.
 
-Folder structure: feature-first `lib/features/<feature>/{data,domain,presentation}`, shared code in `lib/core/`.
-
-## How to work
-- The user is on Windows, builds for Android first. Write iOS parts (iCloud, notifications, Face ID) properly but do not block on them.
-- The user is new to Git. Commit after every finished step with clear messages and run the git commands for them.
-- Work phase by phase (see FEATURE_MAP.md). At the end of each phase: run `flutter analyze` and `flutter test`, update the docs, commit, give a short summary, and wait for the user's go.
-- Check pub.dev for current package versions and APIs. Do not guess versions.
-- After changing Drift tables: bump `schemaVersion`, add a migration step, run `dart run build_runner build`, then `dart run drift_dev schema dump lib/core/database/app_database.dart drift_schemas/`.
-- Slash commands: `/checkpoint` saves progress to the docs and commits. `/pickup` reloads context at the start of a session.
+## How to work with this user
+- On Windows, no Mac, new to Git: run the git and shell commands for them. Commit after every finished step.
+- **A push to `main` starts the iOS build. Never push until the user says yes to a build.** Finish the changes, commit locally, then ask "Start the iOS build now?".
+- Run `flutter analyze` and `flutter test` before every commit. Say plainly what was not tried on a device.
+- Quality bar: smooth, polished, no broken UI in light or dark mode.
+- If a request about money behaviour is ambiguous, ask with a small worked example.
+- After changing Drift tables: bump `schemaVersion`, add an `onUpgrade` step and a migration test, run `dart run build_runner build`, `dart run drift_dev schema dump lib/core/database/app_database.dart drift_schemas/`, then `dart run drift_dev schema generate drift_schemas/ test/generated_migrations/`.
+- Slash commands: `/checkpoint` saves progress to the docs and commits. `/pickup` reloads context.

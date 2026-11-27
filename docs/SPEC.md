@@ -2,6 +2,14 @@
 
 Offline personal finance app (Flutter, Android first, iOS written properly but tested later on a Mac) for people with more than one income source. Shows where money comes from, which account it lands in, where it is spent, what is left, who owes what, what is coming up. Reminders everywhere.
 
+> **This is the original spec.** Where it differs from what was agreed later, the later decision wins (`DECISIONS.md`):
+> - iPhone builds come from GitHub Actions (no Mac).
+> - Dark theme is pure black and white.
+> - Home total = accounts - borrowed money owed - 3rd party money held (53, 57).
+> - Planned payments and 3rd party money were added (54-60); neither is in the sections below.
+> - Android reminders use exact alarms when allowed (62).
+> - Known unbuilt details are listed in `PROJECT_STATE.md`.
+
 ## 1. Rules that never change
 - 100% offline, local DB. No server, login, analytics, ads. Only internet use: manual backup/restore to the user's own Google Drive (Android) or iCloud (iPhone).
 - PKR only. `Rs 12,500`.
