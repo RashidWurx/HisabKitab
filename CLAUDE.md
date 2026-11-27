@@ -12,7 +12,7 @@ Offline personal finance app for Android and iPhone, for people with several inc
 - Light theme is cream + navy. **Dark theme is pure black, white and grey** (only money and status colours keep hue); use the `BrandContext` helpers, never navy constants, in widgets.
 - Balances are computed from transactions, never stored. All money maths lives in `LedgerService` / repositories / DAO queries, never in widgets.
 - Every transaction has allocations (`transaction_allocations`) that sum exactly to its amount, saved in one DB transaction. Source balances in an account always sum to the account balance.
-- **Every movement of money must appear in Activity.**
+- **Every movement of money must appear in Activity** (opening balances are starting amounts, not movements).
 - Home total = included account balances - borrowed money still owed - 3rd party money being held.
 - Planned payments and expected money change nothing until the user marks them paid / received.
 - Due status is computed, never stored. `due_events` is append-only (notes editable with an "edited" mark).
