@@ -27,9 +27,8 @@ Future<void> showQuickAddSheet(BuildContext context) {
                   Expanded(
                     child: Text(
                       'Quick add',
-                      style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(ctx).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
                   IconButton(
@@ -65,8 +64,18 @@ Future<void> showQuickAddSheet(BuildContext context) {
                     'Transfer',
                     () => go('/transaction/new/transfer'),
                   ),
-                  _tile(ctx, Icons.volunteer_activism_outlined, 'Lend', () => go('/dues/new/lent')),
-                  _tile(ctx, Icons.handshake_outlined, 'Borrow', () => go('/dues/new/borrowed')),
+                  _tile(
+                    ctx,
+                    Icons.volunteer_activism_outlined,
+                    'Lend',
+                    () => go('/dues/new/lent'),
+                  ),
+                  _tile(
+                    ctx,
+                    Icons.handshake_outlined,
+                    'Borrow',
+                    () => go('/dues/new/borrowed'),
+                  ),
                   _tile(
                     ctx,
                     Icons.event_available_outlined,
@@ -110,19 +119,29 @@ Widget _tile(
     opacity: enabled ? 1 : 0.45,
     child: AppCard(
       padding: EdgeInsets.zero,
-      onTap: onTap ??
+      onTap:
+          onTap ??
           () => showMessage(context, 'Coming with Dues in a later phase.'),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 30),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      // Shrinks instead of overflowing on small screens or large text.
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 30),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     ),
   );

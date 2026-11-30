@@ -172,6 +172,27 @@ void main() {
     expect(await db.select(db.oldEntries).get(), isEmpty);
   });
 
+  test('money moved now is dated today, even for a loan from long ago',
+      () async {
+    final id = await repo.create(draft()); // lent on 1 Jan 2025
+    Future<Transaction> newest() async => (await TransactionRepository(
+      db,
+    ).watch(const TransactionFilter()).first).first;
+    final today = DateTime.now();
+    void movedToday(Transaction t) {
+      expect(t.type, TransactionType.oldOut);
+      expect(
+        (t.date.year, t.date.month, t.date.day),
+        (today.year, today.month, today.day),
+      );
+    }
+
+    movedToday(await newest());
+    await repo.update(draft(id: id, note: 'edited'));
+    movedToday(await newest());
+    expect((await repo.view(id))!.debt.date, DateTime(2025, 1, 1));
+  });
+
   test('reminds on the date and shows in Upcoming', () async {
     await repo.create(draft(add: false, dueDate: DateTime(2026, 12, 10)));
     final people = await db.select(db.people).get();

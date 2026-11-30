@@ -9,6 +9,7 @@ import '../../../core/providers.dart';
 import '../../../core/ui/pickers.dart';
 import '../../../core/ui/widgets.dart';
 import '../../../core/utils/money.dart';
+import '../../ledger/data/ledger_service.dart';
 import '../../people/presentation/person_picker.dart';
 import '../../transactions/data/transaction_repository.dart';
 import '../data/old_money_repository.dart';
@@ -110,6 +111,22 @@ class _OldMoneyFormPageState extends ConsumerState<OldMoneyFormPage> {
       showMessage(context, problem);
       return;
     }
+    // Taking more than the account holds: warn, allow.
+    if (!_isEdit && _addToTotal && _lent) {
+      final balances = LedgerService.accountTotals(
+        ref.read(sourceBalancesProvider).value ?? const {},
+      );
+      if ((balances[_accountId] ?? 0) < amount) {
+        final ok = await confirmDialog(
+          context,
+          title: 'Not enough money',
+          message: 'This account does not have that much. Save it anyway?',
+          confirmLabel: 'Save anyway',
+        );
+        if (!ok || !mounted) return;
+      }
+    }
+
     final draft = OldDraft(
       id: widget.debtId,
       kind: _kind,

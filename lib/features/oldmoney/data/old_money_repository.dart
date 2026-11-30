@@ -123,12 +123,15 @@ class OldMoneyRepository {
     return id;
   }
 
-  /// Lent money left the account; borrowed money came into it.
-  Future<void> _writeOpening(String id, OldDraft d) => _addEntry(
+  /// Lent money leaves the account; borrowed money comes into it. The account
+  /// changes now, so it is dated [movedOn] (today unless it already moved), not
+  /// the long-ago date of the loan. That keeps it visible in Activity.
+  Future<void> _writeOpening(String id, OldDraft d, {DateTime? movedOn}) =>
+      _addEntry(
     id,
     OldEntryKind.opening,
     amount: d.amount,
-    date: d.date,
+    date: movedOn ?? DateTime.now(),
     accountId: d.accountId,
     incoming: d.kind == OldKind.borrowed,
   );
@@ -166,8 +169,11 @@ class OldMoneyRepository {
         accountId: d.accountId,
       );
       if (old.isRewritable) {
+        final movedOn = old.entries.firstOrNull?.date;
         await _deleteEntries(old.entries);
-        if (d.addToTotal) await _writeOpening(id, fixed);
+        if (d.addToTotal) {
+          await _writeOpening(id, fixed, movedOn: movedOn);
+        }
       } else if (d.personId != old.debt.personId) {
         // Keep Activity pointing at the right person.
         for (final e in old.entries) {

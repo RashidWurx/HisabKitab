@@ -87,7 +87,7 @@ A log in date order. Entries marked *(superseded)* no longer describe the app.
 
 ## 2026-11-30: old money and flexible expected income (schema v5)
 Choices 67, 69 and 70 were made with the user.
-67. **Old money** ("Purana Hisab Kitab") has its own tables and screens, separate from dues. With "Add to total balance" ticked the money moves through the chosen account now (`oldOut` for lent, `oldIn` for borrowed), so the total changes; unticked, nothing moves.
+67. **Old money** ("Purana Hisab Kitab") has its own tables and screens, separate from dues. With "Add to total balance" ticked the money moves through the chosen account now (`oldOut` for lent, `oldIn` for borrowed), so the total changes; unticked, nothing moves. The movement is dated the day it is recorded, not the date of the loan.
 68. Every return asks again (no default). "No" lowers only the old balance and is listed in Activity as a neutral row.
 69. Old money shows on Home only in its own card, not in To pay / To receive.
 70. **Expected cash in** can be fixed, a percentage or not known yet (`dues.amount_mode`, `percent_bp` = percentage x 100). For the last two `total_amount` is 0 until money arrives; the first amount received completes the due. A percentage asks for the total and records the share, with a note "40% of Rs 20,000 = Rs 8,000". Removing that payment reopens the due.

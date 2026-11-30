@@ -55,4 +55,4 @@ This list comes from targeted checks, not a full line-by-line spec audit.
 Push to `main` (or Actions > "iOS build" > Run workflow) > download artifact `Hisaab-ios-unsigned` > unzip > Sideloadly with the same Apple ID. Developer Mode must be on.
 
 ## Checks
-`flutter analyze` clean, 195 tests pass (2026-11-30).
+`flutter analyze` clean, 196 tests pass (2026-11-30).

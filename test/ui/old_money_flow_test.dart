@@ -86,9 +86,9 @@ void main() {
     expect(find.text('Purana Hisab Kitab'), findsOneWidget); // Home card
 
     // Quick add -> Old money -> the two choices.
-    container.read(routerProvider).push('/old-money');
+    await tester.tap(find.byType(FloatingActionButton));
     await settle();
-    await tester.tap(find.text('Add'));
+    await tester.tap(find.text('Old money'));
     await settle();
     expect(find.text('I lent'), findsOneWidget);
     await tester.tap(find.text('I borrowed'));

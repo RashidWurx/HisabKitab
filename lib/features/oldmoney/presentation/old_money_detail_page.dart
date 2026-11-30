@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/pickers.dart';
 import '../../../core/ui/widgets.dart';
 import '../../../core/utils/money.dart';
+import '../../ledger/data/ledger_service.dart';
 import '../../transactions/data/transaction_repository.dart';
 import '../domain/old_models.dart';
 import 'old_money_page.dart';
@@ -226,6 +227,22 @@ class _SettleSheetState extends ConsumerState<_SettleSheet> {
       setState(() => _error = 'Choose whether to change your total balance.');
       return;
     }
+    // Paying more than the account holds: warn, allow.
+    final amount = parseAmount(_amount.text) ?? 0;
+    if (add && !widget.view.lent && _accountId != null) {
+      final balances = LedgerService.accountTotals(
+        ref.read(sourceBalancesProvider).value ?? const {},
+      );
+      if ((balances[_accountId] ?? 0) < amount) {
+        final ok = await confirmDialog(
+          context,
+          title: 'Not enough money',
+          message: 'This account does not have that much. Pay it anyway?',
+          confirmLabel: 'Pay anyway',
+        );
+        if (!ok || !mounted) return;
+      }
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -235,7 +252,7 @@ class _SettleSheetState extends ConsumerState<_SettleSheet> {
           .read(oldMoneyRepositoryProvider)
           .settle(
             widget.view.debt.id,
-            amount: parseAmount(_amount.text) ?? 0,
+            amount: amount,
             addToTotal: add,
             accountId: add ? _accountId : null,
             date: _date,
