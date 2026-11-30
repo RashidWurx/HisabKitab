@@ -23,6 +23,7 @@
 - New table: also `deleteAllData`, backup record counts, delete guards.
 
 ## Database
+- A `customSelect(...).watch()` needs SQL text that is unique in the app: Drift shares one stream per (SQL, variables) and ignores `readsFrom` differences (this once made saved records look missing).
 See the steps in `CLAUDE.md`. Never store balances or due status. Never rename an enum value without a migration.
 
 ## Git

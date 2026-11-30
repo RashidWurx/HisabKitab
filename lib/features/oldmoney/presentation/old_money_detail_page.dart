@@ -23,17 +23,17 @@ class OldMoneyDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final views = ref.watch(oldViewsProvider).value;
+    final record = ref.watch(oldViewProvider(debtId));
     final people = ref.watch(peopleProvider).value ?? const <PeopleData>[];
     // Loaded for the account picker in the sheet.
     ref.watch(accountsProvider);
     ref.watch(sourceBalancesProvider);
-    final v = views?.where((x) => x.debt.id == debtId).firstOrNull;
+    final v = record.value;
     if (v == null) {
       return Scaffold(
         appBar: AppBar(),
         body: Center(
-          child: views == null
+          child: record.isLoading
               ? const CircularProgressIndicator()
               : const Text('This record no longer exists.'),
         ),

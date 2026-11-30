@@ -6,11 +6,12 @@ _Last updated: 2026-11-30_
 All phases (1-9) are built. Work is now user feedback and new features after real use on the phone.
 
 - Database schema **v5**. App version in `pubspec.yaml` is `0.1.0+1`.
-- Latest iOS build: commit `1742a9c`, GitHub Actions run 46054694860, passed. Whether the user has installed it is not confirmed.
+- Latest iOS build: commit `002156e`, installed on the iPhone by the user (2026-11-30).
 - Repo: `git@github-hisaab:RashidWurx/HisabKitab.git`, branch `main`. Pushing starts the iOS build, so push only when the user says to build. Commits made after the last push are local.
 
 ## Built since the phases
-- **2026-11-30 (committed locally, not pushed or tried on a device):** old money ("Purana Hisab Kitab": Quick add > Old money, More, Home card, reminders) and flexible expected cash in (fixed / percentage / not known yet).
+- **2026-11-30 (built and installed on iPhone):** old money ("Purana Hisab Kitab": Quick add > Old money, More, Home card, reminders) and flexible expected cash in (fixed / percentage / not known yet).
+- Fixed the same day (committed locally, not pushed): saving old money showed "This record no longer exists" because two lists shared one Drift stream. The records were saved.
 - Home period choice is remembered.
 - Home total subtracts borrowed money still owed and 3rd party money being held (can be negative).
 - Planned payments (reminder with an amount): "Mark paid" sheet records the expense; unpaid ones keep reminding. No on/off switch (it caused an accidental hide, reported on iPhone).
@@ -55,4 +56,4 @@ This list comes from targeted checks, not a full line-by-line spec audit.
 Push to `main` (or Actions > "iOS build" > Run workflow) > download artifact `Hisaab-ios-unsigned` > unzip > Sideloadly with the same Apple ID. Developer Mode must be on.
 
 ## Checks
-`flutter analyze` clean, 196 tests pass (2026-11-30).
+`flutter analyze` clean, 199 tests pass (2026-11-30).

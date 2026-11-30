@@ -77,6 +77,9 @@ final oldMoneyRepositoryProvider = Provider(
 final oldViewsProvider = StreamProvider<List<OldView>>(
   (ref) => ref.watch(oldMoneyRepositoryProvider).watchViews(),
 );
+final oldViewProvider = StreamProvider.autoDispose.family<OldView?, String>(
+  (ref, id) => ref.watch(oldMoneyRepositoryProvider).watchView(id),
+);
 final oldSummaryProvider = Provider<OldSummary>(
   (ref) => OldSummary.of(ref.watch(oldViewsProvider).value ?? const []),
 );

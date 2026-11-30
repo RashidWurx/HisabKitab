@@ -48,13 +48,28 @@ class OldMoneyRepository {
 
   // ---- reading -------------------------------------------------------------
 
-  Stream<List<OldView>> watchViews() => _db
-      .customSelect(
-        'SELECT 1',
-        readsFrom: {_db.oldDebts, _db.oldEntries, _db.transactions},
-      )
-      .watch()
-      .asyncMap((_) => views());
+  /// Emits whenever the old money tables change.
+  ///
+  /// Drift shares one stream between queries with the same SQL and variables,
+  /// whatever they read from, so [sql] must be unique in the whole app.
+  Stream<void> _changes(String sql, [List<Variable> variables = const []]) =>
+      _db
+          .customSelect(
+            sql,
+            variables: variables,
+            readsFrom: {_db.oldDebts, _db.oldEntries, _db.transactions},
+          )
+          .watch();
+
+  Stream<List<OldView>> watchViews() =>
+      _changes("SELECT 'old_money_list'").asyncMap((_) => views());
+
+  /// One record, read fresh when first listened to (so a record saved a moment
+  /// ago is found).
+  Stream<OldView?> watchView(String id) => _changes(
+    'SELECT ? AS old_money_record',
+    [Variable(id)],
+  ).asyncMap((_) => view(id));
 
   Future<List<OldView>> views() async {
     final debts = await (_db.select(

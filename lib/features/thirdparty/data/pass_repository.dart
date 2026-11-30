@@ -61,9 +61,12 @@ class PassRepository {
   // ---- reading -------------------------------------------------------------
 
   /// Every record with its history, newest record first.
+  ///
+  /// The SQL text must be unique in the app: Drift shares one stream between
+  /// queries with the same SQL and variables, whatever they read from.
   Stream<List<PassView>> watchViews() => _db
       .customSelect(
-        'SELECT 1',
+        "SELECT 'third_party_list'",
         readsFrom: {
           _db.passThroughs,
           _db.passEntries,
