@@ -60,7 +60,7 @@ class AccountDashRow {
   final int expected;
 }
 
-enum UpcomingKind { due, subscription, reminder, payment, collect, payBack }
+enum UpcomingKind { due, subscription, reminder, payment, collect, payBack, oldCollect, oldPay }
 
 class UpcomingItem {
   const UpcomingItem({
@@ -98,6 +98,14 @@ class DashboardService {
     WHERE t.due_id = d.id AND t.type IN ('income','repayIn','repayOut')), 0))
 ''';
 
+  /// An expected-income due whose amount is not known yet.
+  static const _awaiting = '''
+(d.amount_mode <> 'fixed' AND d.total_amount = 0)
+''';
+
+  /// Marks such a due in the Upcoming query.
+  static const _unknownAmount = -999999999999999;
+
   /// Keeps the [n] biggest categories and folds the rest into one
   /// "other categories" slice (id [otherCategoriesId]).
   static List<CategorySpend> topWithOther(List<CategorySpend> spend, int n) {
@@ -122,9 +130,9 @@ SELECT
   COALESCE(SUM(CASE WHEN kind IN ('expectedIncome','lent')
                      AND current_due_date < ? THEN 1 END), 0) AS overdue
   FROM (SELECT d.kind AS kind, d.current_due_date AS current_due_date,
-               $_remaining AS rem
+               $_remaining AS rem, $_awaiting AS awaiting
           FROM dues d WHERE d.cancelled_at IS NULL)
- WHERE rem > 0
+ WHERE rem > 0 OR awaiting
 ''',
           variables: [Variable.withDateTime(today)],
           readsFrom: _dueTables,
@@ -261,7 +269,8 @@ SELECT account_id, SUM(rem) AS expected FROM (
 SELECT * FROM (
   SELECT 'due' AS kind, d.id AS id, d.title AS title,
          d.current_due_date AS at,
-         $_remaining AS amount,
+         CASE WHEN $_awaiting THEN $_unknownAmount ELSE $_remaining END
+           AS amount,
          CASE WHEN d.kind = 'borrowed' THEN 0 ELSE 1 END AS money_in
     FROM dues d
    WHERE d.cancelled_at IS NULL AND d.current_due_date < ?
@@ -294,7 +303,18 @@ SELECT * FROM (
     JOIN people pr ON pr.id = p.for_person_id
     JOIN people pl ON pl.id = p.from_person_id
    WHERE p.return_by IS NOT NULL AND p.return_by < ?
-) WHERE kind NOT IN ('due','collect','payBack') OR amount > 0
+  UNION ALL
+  SELECT CASE WHEN o.kind = 'lent' THEN 'oldCollect' ELSE 'oldPay' END,
+         o.id, pp.name, o.due_date,
+         o.amount - COALESCE((SELECT SUM(e.amount) FROM old_entries e
+             WHERE e.debt_id = o.id AND e.kind = 'settlement'), 0),
+         CASE WHEN o.kind = 'lent' THEN 1 ELSE 0 END
+    FROM old_debts o
+    JOIN people pp ON pp.id = o.person_id
+   WHERE o.due_date IS NOT NULL AND o.due_date < ?
+) WHERE kind NOT IN ('due','collect','payBack','oldCollect','oldPay')
+    OR amount > 0
+    OR amount = $_unknownAmount
  ORDER BY at ASC
 ''',
           variables: [
@@ -302,6 +322,7 @@ SELECT * FROM (
             Variable.withDateTime(end),
             Variable.withDateTime(end),
             Variable.withDateTime(start),
+            Variable.withDateTime(end),
             Variable.withDateTime(end),
             Variable.withDateTime(end),
           ],
@@ -312,6 +333,8 @@ SELECT * FROM (
             _db.customReminders,
             _db.passThroughs,
             _db.passEntries,
+            _db.oldDebts,
+            _db.oldEntries,
             _db.people,
           },
         )
@@ -326,6 +349,8 @@ SELECT * FROM (
                   'payment' => UpcomingKind.payment,
                   'collect' => UpcomingKind.collect,
                   'payBack' => UpcomingKind.payBack,
+                  'oldCollect' => UpcomingKind.oldCollect,
+                  'oldPay' => UpcomingKind.oldPay,
                   _ => UpcomingKind.reminder,
                 },
                 id: r.read<String>('id'),
@@ -333,7 +358,10 @@ SELECT * FROM (
                 date: DateTime.fromMillisecondsSinceEpoch(
                   r.read<int>('at') * 1000,
                 ),
-                amount: r.read<int>('amount') == 0 ? null : r.read<int>('amount'),
+                amount: switch (r.read<int>('amount')) {
+                  0 || _unknownAmount => null,
+                  final v => v,
+                },
                 isMoneyIn: r.read<int>('money_in') == 1,
               ),
           ],

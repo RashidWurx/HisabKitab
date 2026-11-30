@@ -117,7 +117,7 @@ void main() {
       await db.select(db.people).get(),
       const TransactionFilter(),
     );
-    expect(moves.map((m) => m.entry.amount).toSet(), {200 * rs, 50 * rs});
+    expect(moves.map((m) => m.amount).toSet(), {200 * rs, 50 * rs});
     expect(
       directMoves(
         await passes.views(),

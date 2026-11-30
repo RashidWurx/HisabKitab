@@ -323,7 +323,11 @@ class InfoRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 16)),
+          // The label wraps if it is long; the value is never cut off.
+          Expanded(
+            child: Text(label, style: const TextStyle(fontSize: 16)),
+          ),
+          const SizedBox(width: 12),
           valueWidget ??
               Text(
                 value ?? '',

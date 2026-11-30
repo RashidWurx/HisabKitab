@@ -23,6 +23,32 @@ enum TransactionType {
   /// expense.
   passIn,
   passOut,
+
+  /// Old money (from before the app) added to / taken out of an account.
+  /// Never income or expense.
+  oldIn,
+  oldOut,
+}
+
+/// How the amount of an expected-income due is decided.
+enum AmountMode {
+  fixed,
+
+  /// A percentage of a total that is only known when the money arrives.
+  percentage,
+
+  /// Not known until the money arrives.
+  open,
+}
+
+enum OldKind { lent, borrowed }
+
+enum OldEntryKind {
+  /// The old amount itself, when it was added to an account.
+  opening,
+
+  /// Part (or all) of it returned.
+  settlement,
 }
 
 /// One step in the history of a 3rd party record.

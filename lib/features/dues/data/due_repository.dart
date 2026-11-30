@@ -30,6 +30,8 @@ class DueDraft {
     this.allocations,
     this.transactionDate,
     this.periodKey,
+    this.amountMode = AmountMode.fixed,
+    this.percentBp,
   });
 
   final String? id;
@@ -51,6 +53,10 @@ class DueDraft {
   /// Date of the lend_out / borrow_in transaction (default today).
   final DateTime? transactionDate;
   final String? periodKey;
+
+  /// Expected income only. When not fixed, [totalAmount] is 0.
+  final AmountMode amountMode;
+  final int? percentBp;
 }
 
 const _paymentTypes = [
@@ -196,7 +202,17 @@ SELECT d.*, COALESCE(p.paid, 0) AS paid_total, p.last_date AS last_date,
 
   void _validate(DueDraft d) {
     if (d.title.trim().isEmpty) throw LedgerException('Enter a title.');
-    if (d.totalAmount <= 0) throw LedgerException('Amount must be above 0.');
+    if (d.amountMode == AmountMode.fixed) {
+      if (d.totalAmount <= 0) throw LedgerException('Amount must be above 0.');
+    } else if (d.kind != DueKind.expectedIncome) {
+      throw LedgerException('Lent and borrowed money need a fixed amount.');
+    }
+    if (d.amountMode == AmountMode.percentage) {
+      final p = d.percentBp ?? 0;
+      if (p <= 0 || p > 10000) {
+        throw LedgerException('Enter a percentage between 0 and 100.');
+      }
+    }
     if (d.kind != DueKind.expectedIncome && d.personId == null) {
       throw LedgerException('Choose a person.');
     }
@@ -221,7 +237,13 @@ SELECT d.*, COALESCE(p.paid, 0) AS paid_total, p.last_date AS last_date,
               id: id,
               title: d.title.trim(),
               kind: d.kind,
-              totalAmount: d.totalAmount,
+              totalAmount: d.amountMode == AmountMode.fixed
+                  ? d.totalAmount
+                  : 0,
+              amountMode: Value(d.amountMode),
+              percentBp: Value(
+                d.amountMode == AmountMode.percentage ? d.percentBp : null,
+              ),
               accountId: d.accountId,
               originalDueDate: due,
               currentDueDate: due,
@@ -250,7 +272,11 @@ SELECT d.*, COALESCE(p.paid, 0) AS paid_total, p.last_date AS last_date,
           ),
         );
       }
-      await _event(id, DueEventType.created, amount: d.totalAmount);
+      await _event(
+        id,
+        DueEventType.created,
+        amount: d.amountMode == AmountMode.fixed ? d.totalAmount : null,
+      );
     });
     return id;
   }
@@ -264,12 +290,26 @@ SELECT d.*, COALESCE(p.paid, 0) AS paid_total, p.last_date AS last_date,
       final old = await (_db.select(
         _db.dues,
       )..where((x) => x.id.equals(id))).getSingle();
+      final hasPayments = (await _paidTotal(id)) > 0;
+      if (hasPayments && d.amountMode != old.amountMode) {
+        throw LedgerException(
+          'The kind of amount cannot change after money is received.',
+        );
+      }
+      // A flexible due keeps the amount that arrived; before that it is 0.
+      final total = d.amountMode == AmountMode.fixed
+          ? d.totalAmount
+          : (hasPayments ? old.totalAmount : 0);
       await (_db.update(_db.dues)..where((x) => x.id.equals(id))).write(
         DuesCompanion(
           title: Value(d.title.trim()),
           personId: Value(d.personId),
           sourceId: Value(d.sourceId),
-          totalAmount: Value(d.totalAmount),
+          totalAmount: Value(total),
+          amountMode: Value(d.amountMode),
+          percentBp: Value(
+            d.amountMode == AmountMode.percentage ? d.percentBp : null,
+          ),
           accountId: Value(d.accountId),
           reminderAt: Value(d.reminderAt),
           reminderRepeatDays: Value(d.reminderRepeatDays),
@@ -289,13 +329,14 @@ SELECT d.*, COALESCE(p.paid, 0) AS paid_total, p.last_date AS last_date,
           );
         }
       }
-      if (old.totalAmount != d.totalAmount) {
+      if (old.totalAmount != total) {
+        String text(int v) => v == 0 ? 'not decided' : Money.format(v);
         await _event(
           id,
           DueEventType.amountEdited,
-          amount: d.totalAmount,
+          amount: total,
           note:
-              'Amount changed from ${Money.format(old.totalAmount)} to ${Money.format(d.totalAmount)}',
+              'Amount changed from ${text(old.totalAmount)} to ${text(total)}',
         );
       }
     });
@@ -377,6 +418,62 @@ SELECT a.source_id AS source_id,
     return out;
   }
 
+  Future<int> _paidTotal(String dueId) async =>
+      (await getView(dueId))?.paid ?? 0;
+
+  /// Money arriving on a due whose amount was not fixed: it becomes the amount
+  /// and completes the due. [base] is the total a percentage was taken from.
+  Future<String> receiveFlexible(
+    String dueId, {
+    required String accountId,
+    int? amount,
+    int? base,
+    DateTime? date,
+  }) => _db.transaction(() async {
+    final view = await getView(dueId);
+    if (view == null) throw LedgerException('This due no longer exists.');
+    if (!view.awaitingAmount || view.status == DueStatus.cancelled) {
+      throw LedgerException('This amount is already recorded.');
+    }
+    final due = view.due;
+    final percent = due.amountMode == AmountMode.percentage;
+    if (percent && (base == null || base <= 0)) {
+      throw LedgerException('Enter the total amount.');
+    }
+    final received = percent ? shareOf(base!, due.percentBp!) : (amount ?? 0);
+    if (received <= 0) throw LedgerException('Amount must be above 0.');
+    await (_db.update(_db.dues)..where((d) => d.id.equals(dueId))).write(
+      DuesCompanion(totalAmount: Value(received)),
+    );
+    if (percent) {
+      await _event(
+        dueId,
+        DueEventType.note,
+        note:
+            '${formatPercent(due.percentBp!)} of ${Money.format(base!)} = ${Money.format(received)}',
+      );
+    }
+    return recordPayment(
+      dueId,
+      amount: received,
+      accountId: accountId,
+      date: date,
+    );
+  });
+
+  /// Keeps a flexible due's amount equal to what arrived (0 again when its
+  /// payment is removed).
+  Future<void> _syncFlexible(String dueId) async {
+    final view = await getView(dueId);
+    if (view == null || view.due.amountMode == AmountMode.fixed) return;
+    await (_db.update(_db.dues)..where((d) => d.id.equals(dueId))).write(
+      DuesCompanion(
+        totalAmount: Value(view.paid),
+        writtenOffAmount: const Value(0),
+      ),
+    );
+  }
+
   /// Records a payment received (expected income / lent) or made (borrowed).
   /// Partial payments are fine. Paying more than what remains needs
   /// [allowOverpay] (the UI asks the user to confirm).
@@ -393,6 +490,9 @@ SELECT a.source_id AS source_id,
     if (view == null) throw LedgerException('This due no longer exists.');
     if (view.status == DueStatus.cancelled) {
       throw LedgerException('This due was cancelled.');
+    }
+    if (view.awaitingAmount) {
+      throw LedgerException('Add the received amount first.');
     }
     if (amount > view.remaining && !allowOverpay) {
       throw LedgerException(
@@ -475,6 +575,7 @@ SELECT a.source_id AS source_id,
         transactionId: txId,
         note: 'Payment changed from ${Money.format(t.amount)} to ${Money.format(amount)}',
       );
+      await _syncFlexible(t.dueId!);
     });
   }
 
@@ -494,6 +595,7 @@ SELECT a.source_id AS source_id,
         accountId: t.accountId,
         note: 'Payment of ${Money.format(t.amount)} removed',
       );
+      await _syncFlexible(t.dueId!);
     });
   }
 

@@ -19,6 +19,10 @@ import 'package:hisaab/features/dues/data/due_repository.dart';
 import 'package:hisaab/features/dues/presentation/dues_page.dart';
 import 'package:hisaab/features/home/presentation/home_page.dart';
 import 'package:hisaab/features/more/presentation/more_page.dart';
+import 'package:hisaab/features/dues/presentation/due_form_page.dart';
+import 'package:hisaab/features/oldmoney/data/old_money_repository.dart';
+import 'package:hisaab/features/oldmoney/presentation/old_money_form_page.dart';
+import 'package:hisaab/features/oldmoney/presentation/old_money_page.dart';
 import 'package:hisaab/features/people/data/person_repository.dart';
 import 'package:hisaab/features/thirdparty/data/pass_repository.dart';
 import 'package:hisaab/features/thirdparty/presentation/third_party_form_page.dart';
@@ -98,6 +102,10 @@ void main() {
     'to_pay': (_) => const DuesPage(initialTab: 1),
     'third_party': (_) => const ThirdPartyPage(),
     'third_party_form': (_) => const ThirdPartyFormPage(),
+    'old_money': (_) => const OldMoneyPage(),
+    'old_money_form': (_) =>
+        const OldMoneyFormPage(kind: OldKind.borrowed),
+    'expected_form': (_) => const DueFormPage(kind: DueKind.expectedIncome),
     'add_expense': (_) =>
         const TransactionFormPage(type: TransactionType.expense),
   };
@@ -241,6 +249,27 @@ Future<String> _seed(AppDatabase db) async {
       handedOver: false,
       collectBy: now.add(const Duration(days: 2)),
       returnBy: now.add(const Duration(days: 4)),
+    ),
+  );
+  await OldMoneyRepository(db).create(
+    OldDraft(
+      kind: OldKind.lent,
+      personId: await people.save(const PersonDraft(name: 'Old friend')),
+      amount: 7000 * rs,
+      date: DateTime(2025),
+      addToTotal: false,
+      dueDate: now.add(const Duration(days: 2)),
+    ),
+  );
+  await DueRepository(db).create(
+    DueDraft(
+      title: 'Commission',
+      kind: DueKind.expectedIncome,
+      totalAmount: 0,
+      accountId: bank,
+      dueDate: now.add(const Duration(days: 1)),
+      amountMode: AmountMode.percentage,
+      percentBp: 4000,
     ),
   );
   return bank;

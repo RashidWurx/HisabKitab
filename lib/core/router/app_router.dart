@@ -11,6 +11,9 @@ import '../../features/dues/presentation/due_detail_page.dart';
 import '../../features/dues/presentation/due_form_page.dart';
 import '../../features/dues/presentation/dues_page.dart';
 import '../../features/home/presentation/home_page.dart';
+import '../../features/oldmoney/presentation/old_money_detail_page.dart';
+import '../../features/oldmoney/presentation/old_money_form_page.dart';
+import '../../features/oldmoney/presentation/old_money_page.dart';
 import '../../features/people/presentation/people_pages.dart';
 import '../../features/more/presentation/more_page.dart';
 import '../../features/onboarding/presentation/onboarding_page.dart';
@@ -216,6 +219,23 @@ final routerProvider = Provider<GoRouter>((ref) {
         (s) => SubscriptionFormPage(subscriptionId: s.pathParameters['id']),
       ),
       _full('/savings', (_) => const SavingsPage()),
+      _full('/old-money', (_) => const OldMoneyPage()),
+      _full(
+        '/old-money/new/:kind',
+        (s) => OldMoneyFormPage(
+          kind: s.pathParameters['kind'] == 'borrowed'
+              ? OldKind.borrowed
+              : OldKind.lent,
+        ),
+      ),
+      _full(
+        '/old-money/:id',
+        (s) => OldMoneyDetailPage(debtId: s.pathParameters['id']!),
+      ),
+      _full(
+        '/old-money/:id/edit',
+        (s) => OldMoneyFormPage(debtId: s.pathParameters['id']),
+      ),
       _full('/third-party', (_) => const ThirdPartyPage()),
       _full('/third-party/new', (_) => const ThirdPartyFormPage()),
       _full(

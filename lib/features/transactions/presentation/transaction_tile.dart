@@ -65,6 +65,14 @@ class TransactionTile extends StatelessWidget {
         subtitle = account?.name ?? '';
         iconKey = 'people';
         color = const Color(0xFF00796B);
+      case TransactionType.oldIn:
+      case TransactionType.oldOut:
+        title = t.type == TransactionType.oldIn
+            ? 'Old money received'
+            : 'Old money paid';
+        subtitle = account?.name ?? '';
+        iconKey = 'people';
+        color = const Color(0xFF8D6E63);
       default:
         title =
             category?.name ??

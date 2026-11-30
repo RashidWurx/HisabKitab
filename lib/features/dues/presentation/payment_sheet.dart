@@ -9,6 +9,7 @@ import '../../../core/utils/money.dart';
 import '../../transactions/data/transaction_repository.dart';
 import '../domain/due_models.dart';
 import 'due_widgets.dart';
+import 'flexible_receive_sheet.dart';
 
 /// "Mark received" / "Mark paid": records a (possibly partial) payment.
 /// Returns true if a payment was saved.
@@ -21,7 +22,9 @@ Future<bool> showPaymentSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _PaymentSheet(view: view),
+    builder: (_) => view.awaitingAmount
+        ? FlexibleReceiveSheet(view: view)
+        : _PaymentSheet(view: view),
   );
   return saved ?? false;
 }

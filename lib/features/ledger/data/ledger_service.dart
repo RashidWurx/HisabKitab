@@ -69,7 +69,7 @@ class LedgerService {
   static const _sourceBalanceSql = '''
 SELECT account_id, source_id, SUM(amt) AS bal FROM (
   SELECT t.account_id AS account_id, a.source_id AS source_id,
-         CASE WHEN t.type IN ('income','borrowIn','repayIn','passIn')
+         CASE WHEN t.type IN ('income','borrowIn','repayIn','passIn','oldIn')
               THEN a.amount ELSE -a.amount END AS amt
     FROM transaction_allocations a
     JOIN transactions t ON t.id = a.transaction_id
@@ -186,7 +186,7 @@ SELECT account_id, source_id, SUM(amt) AS bal FROM (
     final rows = await _db.customSelect('''
 SELECT ac.id AS id,
        ac.opening_balance
-       + COALESCE((SELECT SUM(CASE WHEN t.type IN ('income','borrowIn','repayIn','passIn') THEN t.amount ELSE -t.amount END)
+       + COALESCE((SELECT SUM(CASE WHEN t.type IN ('income','borrowIn','repayIn','passIn','oldIn') THEN t.amount ELSE -t.amount END)
                      FROM transactions t WHERE t.account_id = ac.id), 0)
        + COALESCE((SELECT SUM(t.amount) FROM transactions t
                     WHERE t.to_account_id = ac.id AND t.type = 'transfer'), 0) AS bal

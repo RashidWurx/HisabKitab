@@ -140,6 +140,15 @@ class Dues extends Table {
   /// Amount written off when cancelled (counts as neither paid nor owed).
   IntColumn get writtenOffAmount => integer().withDefault(const Constant(0))();
 
+  /// Added in schema v5. When not fixed, [totalAmount] stays 0 until the
+  /// money arrives.
+  TextColumn get amountMode => textEnum<AmountMode>().withDefault(
+    Constant(AmountMode.fixed.name),
+  )();
+
+  /// Percentage x 100 (4000 = 40%), for [AmountMode.percentage].
+  IntColumn get percentBp => integer().nullable()();
+
   /// For auto-created payday dues: `sourceId:yyyy-MM-dd` to avoid duplicates.
   TextColumn get periodKey => text().nullable().unique()();
   DateTimeColumn get createdAt => dateTime()();
@@ -291,6 +300,45 @@ class PassEntries extends Table {
   TextColumn get id => text()();
   TextColumn get passId => text().references(PassThroughs, #id)();
   TextColumn get kind => textEnum<PassEntryKind>()();
+  IntColumn get amount => integer()();
+  DateTimeColumn get date => dateTime()();
+  TextColumn get transactionId =>
+      text().nullable().references(Transactions, #id)();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// "Purana hisab kitab": money lent or borrowed before the app was used.
+/// Added in schema v5.
+class OldDebts extends Table {
+  TextColumn get id => text()();
+  TextColumn get personId => text().references(People, #id)();
+  TextColumn get kind => textEnum<OldKind>()();
+  IntColumn get amount => integer()();
+
+  /// When it was lent or borrowed.
+  DateTimeColumn get date => dateTime()();
+
+  /// Optional date to be reminded about it.
+  DateTimeColumn get dueDate => dateTime().nullable()();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// History of an old amount. Entries added to the total balance point at their
+/// transaction. Added in schema v5.
+@DataClassName('OldEntry')
+@TableIndex(name: 'idx_old_entries_debt', columns: {#debtId})
+class OldEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get debtId => text().references(OldDebts, #id)();
+  TextColumn get kind => textEnum<OldEntryKind>()();
   IntColumn get amount => integer()();
   DateTimeColumn get date => dateTime()();
   TextColumn get transactionId =>

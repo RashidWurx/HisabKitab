@@ -31,6 +31,7 @@ Due due({
   reminderAt: reminderAt,
   reminderRepeatDays: repeatDays,
   writtenOffAmount: 0,
+  amountMode: AmountMode.fixed,
   periodKey: periodKey,
   createdAt: DateTime(2026, 11, 1),
 );

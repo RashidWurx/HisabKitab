@@ -14,13 +14,14 @@ Offline personal finance app for Android and iPhone, for people with several inc
 - Every transaction has allocations (`transaction_allocations`) that sum exactly to its amount, saved in one DB transaction. Source balances in an account always sum to the account balance.
 - **Every movement of money must appear in Activity** (opening balances are starting amounts, not movements).
 - Home total = included account balances - borrowed money still owed - 3rd party money being held.
+- Old money ("Purana Hisab Kitab") moves an account only when the user chooses to add it to the total, asked again each time money is returned.
 - Planned payments and expected money change nothing until the user marks them paid / received.
 - Due status is computed, never stored. `due_events` is append-only (notes editable with an "edited" mark).
 - Everything the user creates can be edited and archived or deleted (spec section 11; known gaps in PROJECT_STATE).
 - Device local time zone for all dates and reminders. No runtime font downloads.
 
 ## Stack
-Flutter 3.50.0 stable (the CI pins it), Dart 3.14, Material 3 via `package:material_ui/material_ui.dart`, Riverpod 3 (no codegen), Drift (schema v4), go_router, fl_chart, flutter_local_notifications, local_auth, flutter_secure_storage. Versions are in `pubspec.yaml`; check pub.dev before adding or upgrading. Feature-first: `lib/features/<feature>/{data,domain,presentation}`, shared code in `lib/core/`.
+Flutter 3.50.0 stable (the CI pins it), Dart 3.14, Material 3 via `package:material_ui/material_ui.dart`, Riverpod 3 (no codegen), Drift (schema v5), go_router, fl_chart, flutter_local_notifications, local_auth, flutter_secure_storage. Versions are in `pubspec.yaml`; check pub.dev before adding or upgrading. Feature-first: `lib/features/<feature>/{data,domain,presentation}`, shared code in `lib/core/`.
 
 ## How to work with this user
 - On Windows, no Mac, new to Git: run the git and shell commands for them. Commit after every finished step.

@@ -40,6 +40,8 @@ String routeForPayload(String payload, String? action) {
     case 'reminder':
     case 'pay':
       return '/reminders/$id/edit';
+    case 'old':
+      return '/old-money/$id';
     case 'pass':
       return '/third-party/$id';
     case 'backup':
@@ -154,6 +156,7 @@ class NotificationCoordinator {
     final subs = await db.read(subscriptionRepositoryProvider).watchAll().first;
     final reminders = await db.read(reminderRepositoryProvider).watchAll().first;
     final passes = await db.read(passRepositoryProvider).views();
+    final oldMoney = await db.read(oldMoneyRepositoryProvider).views();
     final people = await db.read(peopleProvider.future);
     final sources = await db.read(sourcesProvider.future);
     final accounts = await db.read(accountsProvider.future);
@@ -168,6 +171,7 @@ class NotificationCoordinator {
         subscriptions: subs,
         reminders: reminders,
         passes: passes,
+        oldMoney: oldMoney,
         backupAnchor: DateTime.fromMillisecondsSinceEpoch(
           int.tryParse(anchor) ?? DateTime.now().millisecondsSinceEpoch,
         ),
@@ -198,6 +202,7 @@ class NotificationCoordinator {
       subscriptionIds: {for (final s in subs) s.id},
       reminderIds: {for (final r in reminders) r.id},
       openPassIds: {for (final p in passes) if (p.isOpen) p.pass.id},
+      openOldIds: {for (final o in oldMoney) if (o.isOpen) o.debt.id},
     );
     return _scheduler.schedule(limited, sound: settings.soundPrefs);
   }
@@ -213,6 +218,7 @@ void listenForReschedule(WidgetRef ref) {
   ref.listen(subscriptionsProvider, again);
   ref.listen(remindersProvider, again);
   ref.listen(passViewsProvider, again);
+  ref.listen(oldViewsProvider, again);
   ref.listen(sourcesProvider, again);
   ref.listen(accountsProvider, again);
   ref.listen(peopleProvider, again);

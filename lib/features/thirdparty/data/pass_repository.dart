@@ -3,9 +3,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/enums.dart';
-import '../../../core/database/seed.dart';
 import '../../../core/utils/money.dart';
-import '../../ledger/data/ledger_service.dart';
+import '../../transactions/data/held_allocations.dart';
 import '../../transactions/data/transaction_repository.dart';
 import '../../transactions/domain/transaction_models.dart';
 import '../domain/pass_models.dart';
@@ -392,7 +391,18 @@ SELECT e.pass_id AS pass_id,
         personId: _personFor(kind, pass.fromPersonId, pass.forPersonId),
         date: date,
         note: await _label(pass.fromPersonId, pass.forPersonId),
-        allocations: await _allocations(passId, accountId, amount, incoming),
+        allocations: await recordAllocations(
+          _db,
+          net: await recordNetBySource(
+            _db,
+            entriesTable: 'pass_entries',
+            ownerColumn: 'pass_id',
+            recordId: passId,
+          ),
+          accountId: accountId,
+          amount: amount,
+          incoming: incoming,
+        ),
       ),
     );
     await _insertEntry(
@@ -405,69 +415,4 @@ SELECT e.pass_id AS pass_id,
     );
   }
 
-  /// Which source tags the money. Their money comes in as "Other money" and
-  /// leaves from it. When the user's own money covers a payment it comes from
-  /// a real source, and goes back to that source once collected.
-  Future<List<AllocationInput>> _allocations(
-    String passId,
-    String accountId,
-    int amount,
-    bool incoming,
-  ) async {
-    final rows = await _db
-        .customSelect(
-          '''
-SELECT a.source_id AS source_id,
-       SUM(CASE WHEN t.type = 'passIn' THEN a.amount ELSE -a.amount END) AS net
-  FROM pass_entries e
-  JOIN transactions t ON t.id = e.transaction_id
-  JOIN transaction_allocations a ON a.transaction_id = t.id
- WHERE e.pass_id = ? GROUP BY a.source_id
-''',
-          variables: [Variable(passId)],
-        )
-        .get();
-    // Positive: their money still sitting in that source. Negative: the
-    // user's own money from that source has been used.
-    final net = {
-      for (final r in rows) r.read<String>('source_id'): r.read<int>('net'),
-    };
-    final out = <String, int>{};
-    var left = amount;
-    void take(String source, int upTo) {
-      final n = upTo < left ? upTo : left;
-      if (n <= 0) return;
-      out[source] = (out[source] ?? 0) + n;
-      left -= n;
-    }
-
-    if (incoming) {
-      final owed = net.entries.where((e) => e.value < 0).toList()
-        ..sort((a, b) => a.value.compareTo(b.value));
-      for (final e in owed) {
-        take(e.key, -e.value);
-      }
-      take(otherMoneySourceId, left);
-    } else {
-      final balances = LedgerService.sourcesInAccount(
-        await LedgerService(_db).sourceBalances(),
-        accountId,
-      );
-      // First their money that is in this account.
-      for (final e in net.entries) {
-        final here = balances[e.key] ?? 0;
-        if (e.value <= 0 || here <= 0) continue;
-        take(e.key, e.value < here ? e.value : here);
-      }
-      // Then the user's own, from whichever sources hold the most here.
-      final own = balances.entries.toList()
-        ..sort((a, b) => b.value.compareTo(a.value));
-      for (final e in own) {
-        take(e.key, e.value - (out[e.key] ?? 0));
-      }
-      // Not enough in the account: the rest goes below zero.
-      take(otherMoneySourceId, left);
-    }
-    return [for (final e in out.entries) AllocationInput(e.key, e.value)];
-  }
 }

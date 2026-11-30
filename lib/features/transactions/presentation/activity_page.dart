@@ -9,7 +9,9 @@ import '../../../core/providers.dart';
 import '../../../core/ui/pickers.dart';
 import '../../../core/ui/widgets.dart';
 import '../../ledger/data/ledger_service.dart';
+import '../../oldmoney/domain/old_activity.dart';
 import '../../thirdparty/domain/pass_activity.dart';
+import '../domain/activity_note.dart';
 import '../data/transaction_repository.dart';
 import 'open_transaction.dart';
 import 'transaction_tile.dart';
@@ -24,6 +26,8 @@ const _typeLabels = {
   TransactionType.repayOut: 'I repaid',
   TransactionType.passIn: '3rd party in',
   TransactionType.passOut: '3rd party out',
+  TransactionType.oldIn: 'Old money in',
+  TransactionType.oldOut: 'Old money out',
 };
 
 class ActivityPage extends ConsumerStatefulWidget {
@@ -84,11 +88,19 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
         c.id: c,
     };
-    final direct = directMoves(
-      ref.watch(passViewsProvider).value ?? const [],
-      ref.watch(peopleProvider).value ?? const <PeopleData>[],
-      _filter,
-    );
+    final people = ref.watch(peopleProvider).value ?? const <PeopleData>[];
+    final notes = [
+      ...directMoves(
+        ref.watch(passViewsProvider).value ?? const [],
+        people,
+        _filter,
+      ),
+      ...oldMoneyNotes(
+        ref.watch(oldViewsProvider).value ?? const [],
+        people,
+        _filter,
+      ),
+    ];
     final activeFilters = _filter.copyWith(search: '');
     return Scaffold(
       appBar: AppBar(title: const Text('Activity')),
@@ -142,7 +154,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('Something went wrong: $e')),
               data: (list) {
-                if (list.isEmpty && direct.isEmpty) {
+                if (list.isEmpty && notes.isEmpty) {
                   return EmptyState(
                     icon: Icons.receipt_long_outlined,
                     title: _filter.isEmpty
@@ -160,7 +172,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                           }),
                   );
                 }
-                return _grouped(list, direct, accounts, categories);
+                return _grouped(list, notes, accounts, categories);
               },
             ),
           ),
@@ -171,7 +183,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
 
   Widget _grouped(
     List<Transaction> list,
-    List<DirectMove> direct,
+    List<ActivityNote> notes,
     Map<String, Account> accounts,
     Map<String, Category> categories,
   ) {
@@ -181,7 +193,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     var group = <Object>[];
     void flush() {
       if (currentDay == null) return;
-      // Direct moves touch no account, so they do not change the day's net.
+      // Notes touch no account, so they do not change the day's net.
       items.add((
         currentDay,
         LedgerService.dayNet(group.whereType<Transaction>()),
@@ -191,9 +203,9 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     }
 
     DateTime dateOf(Object o) =>
-        o is Transaction ? o.date : (o as DirectMove).entry.date;
-    final all = <Object>[...list, ...direct];
-    if (direct.isNotEmpty) {
+        o is Transaction ? o.date : (o as ActivityNote).date;
+    final all = <Object>[...list, ...notes];
+    if (notes.isNotEmpty) {
       all.sort((a, b) => dateOf(b).compareTo(dateOf(a)));
     }
     for (final item in all) {
@@ -235,7 +247,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             ),
           );
         }
-        if (item is DirectMove) return _DirectRow(item);
+        if (item is ActivityNote) return _NoteRow(item);
         final t = item as Transaction;
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -254,11 +266,15 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                 ),
               ),
               confirmDismiss: (_) async {
-                if (t.type == TransactionType.passIn ||
-                    t.type == TransactionType.passOut) {
+                if (const {
+                  TransactionType.passIn,
+                  TransactionType.passOut,
+                  TransactionType.oldIn,
+                  TransactionType.oldOut,
+                }.contains(t.type)) {
                   showMessage(
                     context,
-                    'This is 3rd party money. Open the record to change it.',
+                    'Open the record this belongs to to change it.',
                   );
                   return false;
                 }
@@ -304,11 +320,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
   }
 }
 
-/// 3rd party money that went straight between two people.
-class _DirectRow extends StatelessWidget {
-  const _DirectRow(this.move);
+/// Money that moved without one of the user's accounts.
+class _NoteRow extends StatelessWidget {
+  const _NoteRow(this.note);
 
-  final DirectMove move;
+  final ActivityNote note;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -316,7 +332,7 @@ class _DirectRow extends StatelessWidget {
     child: AppCard(
       radius: 18,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: () => context.push('/third-party/${move.passId}'),
+      onTap: () => context.push(note.route),
       child: Row(
         children: [
           const IconBox(iconKey: 'people'),
@@ -326,7 +342,7 @@ class _DirectRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${move.from} → ${move.to}',
+                  note.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -336,7 +352,7 @@ class _DirectRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '3rd party, directly · no account used',
+                  note.subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -349,7 +365,7 @@ class _DirectRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           MoneyText(
-            move.entry.amount,
+            note.amount,
             neutral: true,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
           ),

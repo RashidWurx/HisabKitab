@@ -10,6 +10,8 @@ import '../../../core/ui/widgets.dart';
 import '../../accounts/data/account_repository.dart';
 import '../../dues/domain/due_models.dart';
 import '../../dues/presentation/due_widgets.dart';
+import '../../oldmoney/domain/old_models.dart';
+import '../../oldmoney/presentation/old_money_page.dart';
 import '../../thirdparty/domain/pass_models.dart';
 import '../../thirdparty/presentation/pass_widgets.dart';
 import '../../thirdparty/presentation/third_party_page.dart';
@@ -266,6 +268,10 @@ class PersonDetailPage extends ConsumerWidget {
           v,
     ];
     final everyone = ref.watch(peopleProvider).value ?? const <PeopleData>[];
+    final old = [
+      for (final v in ref.watch(oldViewsProvider).value ?? const <OldView>[])
+        if (v.debt.personId == personId) v,
+    ];
     final open = sortDues(mine.where((v) => v.isOpen));
     final closed = sortDues(mine.where((v) => !v.isOpen)).reversed;
 
@@ -372,6 +378,10 @@ class PersonDetailPage extends ConsumerWidget {
             const SectionTitle('3rd party money'),
             for (final v in passes)
               PassTile(v, PassNames.of(v, everyone)),
+          ],
+          if (old.isNotEmpty) ...[
+            const SectionTitle('Purana Hisab Kitab'),
+            for (final v in old) OldTile(v, person.name),
           ],
           const SectionTitle('Track record'),
           TrackRecordCard(record: record),

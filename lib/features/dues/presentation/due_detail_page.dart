@@ -149,7 +149,9 @@ class _DueDetailPageState extends ConsumerState<DueDetailPage> {
                   'Remaining',
                   null,
                   valueWidget: Text(
-                    Money.format(view.remaining),
+                    view.awaitingAmount
+                        ? view.awaitingLabel
+                        : Money.format(view.remaining),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -158,7 +160,12 @@ class _DueDetailPageState extends ConsumerState<DueDetailPage> {
                   ),
                 ),
                 const Divider(),
-                InfoRow('Total', Money.format(view.total)),
+                InfoRow(
+                  'Total',
+                  view.awaitingAmount
+                      ? 'When it arrives'
+                      : Money.format(view.total),
+                ),
                 const Divider(),
                 InfoRow(
                   receiving ? 'Received' : 'Paid',

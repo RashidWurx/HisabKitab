@@ -12,7 +12,6 @@ import '../../../core/utils/money.dart';
 import '../../../core/utils/period.dart';
 import '../../ledger/data/ledger_service.dart';
 import '../../reminders/presentation/planned_pay_sheet.dart';
-import '../../thirdparty/domain/pass_models.dart';
 import '../data/dashboard_service.dart';
 import '../../notifications/presentation/missed_page.dart';
 import 'dashboard_charts.dart';
@@ -41,6 +40,7 @@ class HomePage extends ConsumerWidget {
     final totals = ref.watch(periodTotalsProvider((range, null))).value;
     final dues = ref.watch(dueSummaryProvider).value ?? DueSummary.empty;
     final others = ref.watch(passSummaryProvider);
+    final old = ref.watch(oldSummaryProvider);
     final sourceRows = ref.watch(sourceRowsProvider(range)).value ?? const {};
     final accountRows = ref.watch(accountRowsProvider(range)).value ?? const {};
     final upcoming = ref.watch(upcomingProvider).value ?? const [];
@@ -121,7 +121,28 @@ class HomePage extends ConsumerWidget {
           // ---- 3rd party money ----
           if (others.openCount > 0) ...[
             const SizedBox(height: 12),
-            _ThirdPartyCard(others),
+            _SideMoneyCard(
+              icon: Icons.sync_alt,
+              title: '3rd party money',
+              openCount: others.openCount,
+              toCollect: others.toCollect,
+              toGive: others.toPayBack,
+              giveLabel: 'To return',
+              route: '/third-party',
+            ),
+          ],
+          // ---- Old money ----
+          if (old.openCount > 0) ...[
+            const SizedBox(height: 12),
+            _SideMoneyCard(
+              icon: Icons.history,
+              title: 'Purana Hisab Kitab',
+              openCount: old.openCount,
+              toCollect: old.toCollect,
+              toGive: old.toPay,
+              giveLabel: 'To pay',
+              route: '/old-money',
+            ),
           ],
           // ---- Accounts ----
           SectionTitle(
@@ -193,6 +214,13 @@ class HomePage extends ConsumerWidget {
                       InkWell(
                         onTap: () =>
                             context.push('/third-party/${upcoming[i].id}'),
+                        child: _UpcomingRow(item: upcoming[i]),
+                      )
+                    else if (upcoming[i].kind == UpcomingKind.oldCollect ||
+                        upcoming[i].kind == UpcomingKind.oldPay)
+                      InkWell(
+                        onTap: () =>
+                            context.push('/old-money/${upcoming[i].id}'),
                         child: _UpcomingRow(item: upcoming[i]),
                       )
                     else if (upcoming[i].kind == UpcomingKind.payment)
@@ -885,11 +913,25 @@ class _SourceCard extends StatelessWidget {
   }
 }
 
-/// 3rd party money, kept apart from the user's own numbers.
-class _ThirdPartyCard extends StatelessWidget {
-  const _ThirdPartyCard(this.summary);
+/// Money kept apart from the user's everyday numbers (3rd party, old money).
+class _SideMoneyCard extends StatelessWidget {
+  const _SideMoneyCard({
+    required this.icon,
+    required this.title,
+    required this.openCount,
+    required this.toCollect,
+    required this.toGive,
+    required this.giveLabel,
+    required this.route,
+  });
 
-  final PassSummary summary;
+  final IconData icon;
+  final String title;
+  final int openCount;
+  final int toCollect;
+  final int toGive;
+  final String giveLabel;
+  final String route;
 
   @override
   Widget build(BuildContext context) {
@@ -912,29 +954,29 @@ class _ThirdPartyCard extends StatelessWidget {
     );
     return AppCard(
       padding: const EdgeInsets.all(14),
-      onTap: () => context.push('/third-party'),
+      onTap: () => context.push(route),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.sync_alt, size: 18),
+              Icon(icon, size: 18),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  '3rd party money',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
-              Text('${summary.openCount} open', style: label),
+              Text('$openCount open', style: label),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              side('To collect', summary.toCollect),
+              side('To collect', toCollect),
               const SizedBox(width: 12),
-              side('To return', -summary.toPayBack),
+              side(giveLabel, -toGive),
             ],
           ),
         ],
@@ -962,6 +1004,8 @@ class _UpcomingRow extends StatelessWidget {
             : 'Unpaid · tap when paid',
       UpcomingKind.collect => '3rd party · to collect',
       UpcomingKind.payBack => '3rd party · to return',
+      UpcomingKind.oldCollect => 'Old money · to collect',
+      UpcomingKind.oldPay => 'Old money · to pay',
     };
     final color = item.isMoneyIn ? colors.positive : colors.negative;
     return Padding(

@@ -5,6 +5,18 @@ enum DueStatus { pending, partial, overdue, settled, cancelled }
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// [percentBp] (percentage x 100) of [base] paisa, to the nearest paisa.
+int shareOf(int base, int percentBp) => (base * percentBp + 5000) ~/ 10000;
+
+/// 4000 -> "40%", 1250 -> "12.5%".
+String formatPercent(int percentBp) {
+  final whole = percentBp ~/ 100;
+  final part = percentBp % 100;
+  if (part == 0) return '$whole%';
+  final digits = part.toString().padLeft(2, '0').replaceAll(RegExp(r'0$'), '');
+  return '$whole.$digits%';
+}
+
 /// Status is always computed, never stored. It uses the CURRENT due date, so
 /// extending the date moves an overdue due back to pending / partial.
 DueStatus computeDueStatus({
@@ -13,9 +25,10 @@ DueStatus computeDueStatus({
   required int paid,
   required DateTime currentDueDate,
   required DateTime now,
+  bool awaitingAmount = false,
 }) {
   if (cancelled) return DueStatus.cancelled;
-  if (remaining <= 0) return DueStatus.settled;
+  if (remaining <= 0 && !awaitingAmount) return DueStatus.settled;
   if (dateOnly(now).isAfter(dateOnly(currentDueDate))) {
     return DueStatus.overdue;
   }
@@ -60,6 +73,18 @@ class DueView {
     return r < 0 ? 0 : r;
   }
 
+  /// The amount is not known yet (percentage or open expected income that has
+  /// not arrived).
+  bool get awaitingAmount => _awaiting(due, paid);
+
+  static bool _awaiting(Due due, int paid) =>
+      due.amountMode != AmountMode.fixed && due.totalAmount == 0 && paid == 0;
+
+  /// "40% share" or "Not decided", for a due still awaiting its amount.
+  String get awaitingLabel => due.amountMode == AmountMode.percentage
+      ? '${formatPercent(due.percentBp ?? 0)} share'
+      : 'Not decided';
+
   /// True for dues where money comes to you (expected income, lent).
   bool get isReceivable => due.kind != DueKind.borrowed;
   bool get isOpen =>
@@ -82,6 +107,7 @@ class DueView {
       paid: paid,
       currentDueDate: due.currentDueDate,
       now: now,
+      awaitingAmount: _awaiting(due, paid),
     );
     return DueView(
       due: due,

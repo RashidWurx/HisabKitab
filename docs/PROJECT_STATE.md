@@ -1,15 +1,16 @@
 ﻿# Project State
 
-_Last updated: 2026-11-28 (checked against the code)_
+_Last updated: 2026-11-30_
 
 ## Where we are
-All phases (1-9) are built. Work is now user feedback and new features after real use on the phone. **The user has more features to add and will describe them next.**
+All phases (1-9) are built. Work is now user feedback and new features after real use on the phone.
 
-- Database schema **v4**. App version in `pubspec.yaml` is `0.1.0+1`.
+- Database schema **v5**. App version in `pubspec.yaml` is `0.1.0+1`.
 - Latest iOS build: commit `1742a9c`, GitHub Actions run 46054694860, passed. Whether the user has installed it is not confirmed.
 - Repo: `git@github-hisaab:RashidWurx/HisabKitab.git`, branch `main`. Pushing starts the iOS build, so push only when the user says to build. Commits made after the last push are local.
 
 ## Built since the phases
+- **2026-11-30 (committed locally, not pushed or tried on a device):** old money ("Purana Hisab Kitab": Quick add > Old money, More, Home card, reminders) and flexible expected cash in (fixed / percentage / not known yet).
 - Home period choice is remembered.
 - Home total subtracts borrowed money still owed and 3rd party money being held (can be negative).
 - Planned payments (reminder with an amount): "Mark paid" sheet records the expense; unpaid ones keep reminding. No on/off switch (it caused an accidental hide, reported on iPhone).
@@ -40,6 +41,7 @@ All phases (1-9) are built. Work is now user feedback and new features after rea
 10. Cleanup: `shell/presentation/placeholder_page.dart` is unused; `_tile` in `quick_add_sheet.dart` still has a "later phase" fallback.
 11. Account and source detail periods are not remembered (only Home was asked for).
 12. Deleting an expense that paid a planned payment does not make the payment unpaid again.
+13. Paydays are still created only for sources that have an expected amount.
 
 This list comes from targeted checks, not a full line-by-line spec audit.
 
@@ -53,4 +55,4 @@ This list comes from targeted checks, not a full line-by-line spec audit.
 Push to `main` (or Actions > "iOS build" > Run workflow) > download artifact `Hisaab-ios-unsigned` > unzip > Sideloadly with the same Apple ID. Developer Mode must be on.
 
 ## Checks
-`flutter analyze` clean, 178 tests pass (2026-11-28).
+`flutter analyze` clean, 195 tests pass (2026-11-30).

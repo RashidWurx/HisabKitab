@@ -34,6 +34,8 @@ class BackupService {
     'dues',
     'pass_throughs',
     'pass_entries',
+    'old_debts',
+    'old_entries',
     'subscriptions',
     'transactions',
     'transaction_allocations',

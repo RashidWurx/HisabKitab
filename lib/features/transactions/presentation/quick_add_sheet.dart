@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ui/widgets.dart';
+import '../../oldmoney/presentation/old_money_chooser.dart';
 
 /// The "+" menu.
 Future<void> showQuickAddSheet(BuildContext context) {
@@ -84,6 +85,10 @@ Future<void> showQuickAddSheet(BuildContext context) {
                     '3rd party',
                     () => go('/third-party/new'),
                   ),
+                  _tile(ctx, Icons.history, 'Old money', () {
+                    Navigator.pop(ctx);
+                    showOldMoneyChooser(context);
+                  }),
                 ],
               ),
             ],

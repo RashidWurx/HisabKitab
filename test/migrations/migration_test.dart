@@ -1,6 +1,7 @@
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hisaab/core/database/app_database.dart';
+import 'package:hisaab/core/database/enums.dart';
 
 import '../generated_migrations/schema.dart';
 
@@ -9,7 +10,7 @@ void main() {
 
   setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-  test('migrating v1 -> v2 keeps data and fills the subscription anchor day',
+  test('upgrading from v1 keeps data and fills the subscription anchor day',
       () async {
     final schema = await verifier.schemaAt(1);
     final due = DateTime(2026, 12, 25, 12).millisecondsSinceEpoch ~/ 1000;
@@ -23,7 +24,7 @@ void main() {
     );
 
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 2);
+    await verifier.migrateAndValidate(db, db.schemaVersion);
     final rows = await db
         .customSelect('SELECT name, anchor_day FROM subscriptions')
         .get();
@@ -34,29 +35,48 @@ void main() {
     await db.close();
   });
 
-  test('migrating v2 -> v3 adds the notification log and keeps data', () async {
+  test('upgrading from v2 adds the notification log and keeps data', () async {
     final schema = await verifier.schemaAt(2);
     final created = DateTime(2026, 1, 1).millisecondsSinceEpoch ~/ 1000;
     schema.rawDatabase.execute(
       "INSERT INTO accounts (id, name, created_at) VALUES ('a', 'Meezan', $created)",
     );
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 3);
+    await verifier.migrateAndValidate(db, db.schemaVersion);
     expect((await db.select(db.accounts).get()).single.name, 'Meezan');
     expect(await db.select(db.notificationLog).get(), isEmpty);
     await db.close();
   });
-  test('migrating v3 -> v4 adds 3rd party money and keeps data', () async {
+  test('upgrading from v3 adds 3rd party money and keeps data', () async {
     final schema = await verifier.schemaAt(3);
     final created = DateTime(2026, 1, 1).millisecondsSinceEpoch ~/ 1000;
     schema.rawDatabase.execute(
       "INSERT INTO accounts (id, name, created_at) VALUES ('a', 'Meezan', $created)",
     );
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, db.schemaVersion);
     expect((await db.select(db.accounts).get()).single.name, 'Meezan');
     expect(await db.select(db.passThroughs).get(), isEmpty);
     expect(await db.select(db.passEntries).get(), isEmpty);
+    await db.close();
+  });
+  test('upgrading from v4 keeps dues as fixed and adds old money', () async {
+    final schema = await verifier.schemaAt(4);
+    final at = DateTime(2026, 1, 1).millisecondsSinceEpoch ~/ 1000;
+    schema.rawDatabase.execute(
+      "INSERT INTO accounts (id, name, created_at) VALUES ('a', 'Meezan', $at)",
+    );
+    schema.rawDatabase.execute(
+      "INSERT INTO dues (id, title, kind, total_amount, account_id, original_due_date, current_due_date, created_at) "
+      "VALUES ('d', 'Salary', 'expectedIncome', 500000, 'a', $at, $at, $at)",
+    );
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, db.schemaVersion);
+    final due = (await db.select(db.dues).get()).single;
+    expect(due.amountMode, AmountMode.fixed);
+    expect(due.totalAmount, 500000);
+    expect(await db.select(db.oldDebts).get(), isEmpty);
+    expect(await db.select(db.oldEntries).get(), isEmpty);
     await db.close();
   });
 }

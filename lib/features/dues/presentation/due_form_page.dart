@@ -35,6 +35,8 @@ class _DueFormPageState extends ConsumerState<DueFormPage> {
   final _title = TextEditingController();
   final _note = TextEditingController();
   final _repeat = TextEditingController();
+  final _percent = TextEditingController();
+  AmountMode _mode = AmountMode.fixed;
 
   late DueKind _kind = widget.kind ?? DueKind.expectedIncome;
   String? _personId;
@@ -54,6 +56,7 @@ class _DueFormPageState extends ConsumerState<DueFormPage> {
   bool get _isEdit => widget.dueId != null;
   bool get _expected => _kind == DueKind.expectedIncome;
   bool get _lent => _kind == DueKind.lent;
+  bool get _fixed => !_expected || _mode == AmountMode.fixed;
 
   @override
   void initState() {
@@ -76,9 +79,15 @@ class _DueFormPageState extends ConsumerState<DueFormPage> {
     setState(() {
       _original = v;
       _kind = d.kind;
-      _amount.text = Money.format(d.totalAmount)
-          .replaceFirst('Rs ', '')
-          .replaceAll(',', '');
+      _mode = d.amountMode;
+      if (d.percentBp != null) {
+        _percent.text = formatPercent(d.percentBp!).replaceAll('%', '');
+      }
+      if (d.totalAmount > 0) {
+        _amount.text = Money.format(d.totalAmount)
+            .replaceFirst('Rs ', '')
+            .replaceAll(',', '');
+      }
       _title.text = d.title;
       _note.text = d.note ?? '';
       _personId = d.personId;
@@ -99,6 +108,7 @@ class _DueFormPageState extends ConsumerState<DueFormPage> {
     _title.dispose();
     _note.dispose();
     _repeat.dispose();
+    _percent.dispose();
     super.dispose();
   }
 
@@ -167,9 +177,16 @@ class _DueFormPageState extends ConsumerState<DueFormPage> {
   }
 
   Future<void> _save() async {
-    final amount = _amountPaisa;
-    if (amount <= 0) {
+    final amount = _fixed ? _amountPaisa : 0;
+    if (_fixed && amount <= 0) {
       showMessage(context, 'Enter an amount above 0.');
+      return;
+    }
+    // "12.5" is read as 1250 (percentage x 100), like paisa.
+    final percentBp = parseAmount(_percent.text) ?? 0;
+    final percentage = _expected && _mode == AmountMode.percentage;
+    if (percentage && (percentBp <= 0 || percentBp > 10000)) {
+      showMessage(context, 'Enter a percentage between 0 and 100.');
       return;
     }
     if (!_expected && _personId == null) {
@@ -215,6 +232,8 @@ class _DueFormPageState extends ConsumerState<DueFormPage> {
       personId: _personId,
       sourceId: _sourceId,
       totalAmount: amount,
+      amountMode: _expected ? _mode : AmountMode.fixed,
+      percentBp: percentage ? percentBp : null,
       accountId: accountId,
       dueDate: _dueDate,
       reminderAt: _customReminder ? _reminderAt : null,
@@ -271,11 +290,57 @@ class _DueFormPageState extends ConsumerState<DueFormPage> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          AmountField(
-            controller: _amount,
-            autofocus: !_isEdit,
-            onChanged: (_) => setState(() {}),
-          ),
+          // The kind of amount is fixed once money has arrived.
+          if (_expected && !hasPayments) ...[
+            const Text(
+              'How much will you receive?',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (mode, label) in const [
+                  (AmountMode.fixed, 'Fixed amount'),
+                  (AmountMode.percentage, 'Percentage'),
+                  (AmountMode.open, 'Not known yet'),
+                ])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: _mode == mode,
+                    onSelected: (_) => setState(() => _mode = mode),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (_fixed)
+            AmountField(
+              controller: _amount,
+              autofocus: !_isEdit,
+              onChanged: (_) => setState(() {}),
+            )
+          else if (_mode == AmountMode.percentage) ...[
+            TextField(
+              controller: _percent,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: amountFormatters,
+              decoration: const InputDecoration(
+                labelText: 'Your percentage',
+                suffixText: '%',
+                helperText:
+                    'You enter the total when the money arrives, and your share is worked out.',
+                helperMaxLines: 2,
+              ),
+            ),
+          ] else
+            const InlineEmpty(
+              Icons.help_outline,
+              'Set the date now. You enter the amount when you receive it.',
+            ),
           const SizedBox(height: 20),
           PickerField(
             label: _expected ? 'Person (optional)' : 'Person',

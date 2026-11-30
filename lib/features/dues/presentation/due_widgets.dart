@@ -168,7 +168,9 @@ class DueTile extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                view.status == DueStatus.settled
+                                view.awaitingAmount
+                                    ? 'Amount'
+                                    : view.status == DueStatus.settled
                                     ? 'Settled'
                                     : 'Remaining',
                                 style: TextStyle(
@@ -177,11 +179,13 @@ class DueTile extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                Money.format(
-                                  view.status == DueStatus.settled
-                                      ? view.total
-                                      : view.remaining,
-                                ),
+                                view.awaitingAmount
+                                    ? view.awaitingLabel
+                                    : Money.format(
+                                        view.status == DueStatus.settled
+                                            ? view.total
+                                            : view.remaining,
+                                      ),
                                 style: TextStyle(
                                   fontSize: 21,
                                   fontWeight: FontWeight.w800,
@@ -195,13 +199,14 @@ class DueTile extends StatelessWidget {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Text(
-                              'of ${Money.format(view.total)}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: scheme.onSurfaceVariant,
+                            if (!view.awaitingAmount)
+                              Text(
+                                'of ${Money.format(view.total)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
-                            ),
                             Text(
                               'Due ${formatDateShort(d.currentDueDate)}',
                               style: const TextStyle(

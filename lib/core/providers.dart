@@ -6,6 +6,8 @@ import '../features/dues/data/due_repository.dart';
 import '../features/dues/data/payday_service.dart';
 import '../features/dues/domain/due_models.dart';
 import '../features/ledger/data/ledger_service.dart';
+import '../features/oldmoney/data/old_money_repository.dart';
+import '../features/oldmoney/domain/old_models.dart';
 import '../features/people/data/person_repository.dart';
 import '../features/reminders/data/reminder_repository.dart';
 import '../features/subscriptions/data/subscription_repository.dart';
@@ -65,6 +67,18 @@ final passViewsProvider = StreamProvider<List<PassView>>(
 );
 final passSummaryProvider = Provider<PassSummary>(
   (ref) => PassSummary.of(ref.watch(passViewsProvider).value ?? const []),
+);
+
+final oldMoneyRepositoryProvider = Provider(
+  (ref) => OldMoneyRepository(ref.watch(databaseProvider)),
+);
+
+/// Every old ("purana hisab") record with its history.
+final oldViewsProvider = StreamProvider<List<OldView>>(
+  (ref) => ref.watch(oldMoneyRepositoryProvider).watchViews(),
+);
+final oldSummaryProvider = Provider<OldSummary>(
+  (ref) => OldSummary.of(ref.watch(oldViewsProvider).value ?? const []),
 );
 
 final subscriptionsProvider = StreamProvider<List<Subscription>>(

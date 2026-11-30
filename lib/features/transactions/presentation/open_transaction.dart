@@ -14,8 +14,8 @@ const _editable = {
   TransactionType.transfer,
 };
 
-/// Opens the screen that manages [t]: its due, its 3rd party record, or the
-/// transaction form.
+/// Opens the screen that manages [t]: its due, its 3rd party or old money
+/// record, or the transaction form.
 Future<void> openTransaction(
   BuildContext context,
   WidgetRef ref,
@@ -29,6 +29,12 @@ Future<void> openTransaction(
         .read(passRepositoryProvider)
         .passIdForTransaction(t.id);
     if (id != null && context.mounted) context.push('/third-party/$id');
+  } else if (t.type == TransactionType.oldIn ||
+      t.type == TransactionType.oldOut) {
+    final id = await ref
+        .read(oldMoneyRepositoryProvider)
+        .debtIdForTransaction(t.id);
+    if (id != null && context.mounted) context.push('/old-money/$id');
   } else if (_editable.contains(t.type)) {
     context.push('/transaction/${t.id}/edit');
   } else {

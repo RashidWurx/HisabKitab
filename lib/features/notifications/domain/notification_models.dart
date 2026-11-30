@@ -2,6 +2,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/enums.dart';
 import '../../../core/utils/money.dart';
 import '../../dues/domain/due_models.dart';
+import '../../oldmoney/domain/old_models.dart';
 import '../../reminders/data/reminder_repository.dart';
 import '../../thirdparty/domain/pass_models.dart';
 
@@ -208,6 +209,7 @@ class PlanInput {
     this.subscriptions = const [],
     this.reminders = const [],
     this.passes = const [],
+    this.oldMoney = const [],
     this.backupAnchor,
   });
 
@@ -220,6 +222,7 @@ class PlanInput {
   final List<Subscription> subscriptions;
   final List<CustomReminder> reminders;
   final List<PassView> passes;
+  final List<OldView> oldMoney;
 
   /// When the last backup happened (or when the app was first used).
   final DateTime? backupAnchor;
@@ -282,6 +285,9 @@ List<PlannedReminder> planReminders(PlanInput input) {
     String body(DateTime notifyAt) {
       final amount = Money.format(v.remaining);
       final when = _when(due.currentDueDate, notifyAt);
+      if (v.awaitingAmount) {
+        return '${due.title}: ${v.awaitingLabel.toLowerCase()}, expected $when. Add the amount when you receive it.';
+      }
       switch (type) {
         case NotificationType.owed:
           return '${person ?? 'Someone'} owes you $amount. Due $when.';
@@ -362,7 +368,8 @@ List<PlannedReminder> planReminders(PlanInput input) {
             type: NotificationType.overdue,
             title: 'Hisaab',
             body:
-                '${due.title} is overdue (late by $late days). ${Money.format(v.remaining)} remaining.',
+                '${due.title} is overdue (late by $late days). '
+                '${v.awaitingAmount ? 'Add the amount when you receive it.' : '${Money.format(v.remaining)} remaining.'}',
             payload: 'due:${due.id}',
             dueActions: true,
           ),
@@ -471,68 +478,96 @@ List<PlannedReminder> planReminders(PlanInput input) {
     }
   }
 
+  // A date to be reminded about money: before it, on it, then nudges.
+  void dated(
+    String payload,
+    String title,
+    NotificationType type,
+    DateTime? date,
+    int amount,
+    String text,
+  ) {
+    if (date == null || amount <= 0) return;
+    final prefs = input.prefs.of(type);
+    final dueDay = _day(date);
+    if (prefs.enabled) {
+      for (final before in {0, prefs.days}) {
+        final at = _atMinutes(
+          DateTime(dueDay.year, dueDay.month, dueDay.day - before),
+          prefs.minutes,
+        );
+        add(
+          PlannedReminder(
+            at: at,
+            type: type,
+            title: title,
+            body: '$text Due ${_when(dueDay, at)}.',
+            payload: payload,
+          ),
+        );
+      }
+    }
+    final nudge = input.prefs.of(NotificationType.overdue);
+    if (!prefs.enabled || !nudge.enabled) return;
+    final every = nudge.days < 1 ? 1 : nudge.days;
+    var day = DateTime(dueDay.year, dueDay.month, dueDay.day + 1);
+    var guard = 0;
+    while (!_atMinutes(day, nudge.minutes).isAfter(now) && guard++ < 4000) {
+      day = DateTime(day.year, day.month, day.day + every);
+    }
+    for (var i = 0; i < 3; i++) {
+      add(
+        PlannedReminder(
+          at: _atMinutes(
+            DateTime(day.year, day.month, day.day + i * every),
+            nudge.minutes,
+          ),
+          type: NotificationType.overdue,
+          title: title,
+          body: '$text It was due on ${_shortDate(dueDay)}.',
+          payload: payload,
+        ),
+      );
+    }
+  }
+
   // ---- 3rd party money ------------------------------------------------------
   for (final v in input.passes) {
     final payload = 'pass:${v.pass.id}';
     final lender = input.people[v.pass.fromPersonId]?.name ?? 'the lender';
     final receiver = input.people[v.pass.forPersonId]?.name ?? 'Someone';
 
-    void side(NotificationType type, DateTime? date, int amount, String text) {
-      if (date == null || amount <= 0) return;
-      final prefs = input.prefs.of(type);
-      final dueDay = _day(date);
-      if (prefs.enabled) {
-        for (final before in {0, prefs.days}) {
-          final at = _atMinutes(
-            DateTime(dueDay.year, dueDay.month, dueDay.day - before),
-            prefs.minutes,
-          );
-          add(
-            PlannedReminder(
-              at: at,
-              type: type,
-              title: '3rd party money',
-              body: '$text Due ${_when(dueDay, at)}.',
-              payload: payload,
-            ),
-          );
-        }
-      }
-      final nudge = input.prefs.of(NotificationType.overdue);
-      if (!prefs.enabled || !nudge.enabled) return;
-      final every = nudge.days < 1 ? 1 : nudge.days;
-      var day = DateTime(dueDay.year, dueDay.month, dueDay.day + 1);
-      var guard = 0;
-      while (!_atMinutes(day, nudge.minutes).isAfter(now) && guard++ < 4000) {
-        day = DateTime(day.year, day.month, day.day + every);
-      }
-      for (var i = 0; i < 3; i++) {
-        add(
-          PlannedReminder(
-            at: _atMinutes(
-              DateTime(day.year, day.month, day.day + i * every),
-              nudge.minutes,
-            ),
-            type: NotificationType.overdue,
-            title: '3rd party money',
-            body: '$text It was due on ${_shortDate(dueDay)}.',
-            payload: payload,
-          ),
-        );
-      }
-    }
-
-    side(
+    dated(
+      payload,
+      '3rd party money',
       NotificationType.owed,
       v.pass.collectBy,
       v.toCollect,
       'Collect ${Money.format(v.toCollect)} from $receiver (to return to $lender).',
     );
-    side(
+    dated(
+      payload,
+      '3rd party money',
       NotificationType.owe,
       v.pass.returnBy,
       v.toPayBack,
       'Return ${Money.format(v.toPayBack)} to $lender (borrowed for $receiver).',
+    );
+  }
+
+  // ---- old money --------------------------------------------------------------
+  for (final v in input.oldMoney) {
+    final name = input.people[v.debt.personId]?.name ?? 'someone';
+    final amount = Money.format(v.remaining);
+    dated(
+      'old:${v.debt.id}',
+      'Purana Hisab Kitab',
+      v.lent ? NotificationType.owed : NotificationType.owe,
+      v.debt.dueDate,
+      v.remaining,
+      v.lent
+          ? 'Old money: collect $amount from $name.'
+          : 'Old money: pay $amount to $name.',
     );
   }
 

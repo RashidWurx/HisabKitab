@@ -103,6 +103,7 @@ const moneyInTypes = {
   TransactionType.borrowIn,
   TransactionType.repayIn,
   TransactionType.passIn,
+  TransactionType.oldIn,
 };
 
 /// Types whose money leaves `accountId`.
@@ -111,6 +112,7 @@ const moneyOutTypes = {
   TransactionType.lendOut,
   TransactionType.repayOut,
   TransactionType.passOut,
+  TransactionType.oldOut,
 };
 
 /// How a transaction changes each (account, source) balance. The pure-Dart

@@ -12,7 +12,7 @@ import '../domain/notification_models.dart';
 
 /// Called when the user taps a notification (or one of its buttons).
 /// [action]: `receive` / `extend` (dues), `pay` (subscription), `paid` (planned
-/// payment), `open` (3rd party), `done` and `snooze`, otherwise null. [id] is the notification id.
+/// payment), `open` (3rd party, old money), `done` and `snooze`, otherwise null. [id] is the notification id.
 typedef NotificationTapHandler =
     void Function(String payload, String? action, int? id);
 
@@ -225,7 +225,7 @@ class ReminderScheduler {
     if (r.payload.startsWith('sub:')) {
       return [a('pay', 'Pay'), a('snooze', 'Later')];
     }
-    if (r.payload.startsWith('pass:')) {
+    if (r.payload.startsWith('pass:') || r.payload.startsWith('old:')) {
       return [a('open', 'Open'), a('snooze', 'Later')];
     }
     if (r.payload.startsWith('pay:')) {

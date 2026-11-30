@@ -91,9 +91,16 @@ class PersonRepository {
               (p) => p.fromPersonId.equals(id) | p.forPersonId.equals(id),
             ))
             .get();
-    if ((d.read(dues) ?? 0) + (t.read(txs) ?? 0) + passes.length > 0) {
+    final old = await (_db.select(
+      _db.oldDebts,
+    )..where((o) => o.personId.equals(id))).get();
+    if ((d.read(dues) ?? 0) +
+            (t.read(txs) ?? 0) +
+            passes.length +
+            old.length >
+        0) {
       throw BlockedDeleteException(
-        'This person has dues, transactions or 3rd party records. Archive them instead.',
+        'This person has dues, transactions or money records. Archive them instead.',
       );
     }
     await (_db.delete(_db.people)..where((p) => p.id.equals(id))).go();

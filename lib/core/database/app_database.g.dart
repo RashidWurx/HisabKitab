@@ -3441,6 +3441,27 @@ class $DuesTable extends Dues with TableInfo<$DuesTable, Due> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<AmountMode, String> amountMode =
+      GeneratedColumn<String>(
+        'amount_mode',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: Constant(AmountMode.fixed.name),
+      ).withConverter<AmountMode>($DuesTable.$converteramountMode);
+  static const VerificationMeta _percentBpMeta = const VerificationMeta(
+    'percentBp',
+  );
+  @override
+  late final GeneratedColumn<int> percentBp = GeneratedColumn<int>(
+    'percent_bp',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _periodKeyMeta = const VerificationMeta(
     'periodKey',
   );
@@ -3480,6 +3501,8 @@ class $DuesTable extends Dues with TableInfo<$DuesTable, Due> {
     note,
     cancelledAt,
     writtenOffAmount,
+    amountMode,
+    percentBp,
     periodKey,
     createdAt,
   ];
@@ -3600,6 +3623,12 @@ class $DuesTable extends Dues with TableInfo<$DuesTable, Due> {
         ),
       );
     }
+    if (data.containsKey('percent_bp')) {
+      context.handle(
+        _percentBpMeta,
+        percentBp.isAcceptableOrUnknown(data['percent_bp']!, _percentBpMeta),
+      );
+    }
     if (data.containsKey('period_key')) {
       context.handle(
         _periodKeyMeta,
@@ -3681,6 +3710,16 @@ class $DuesTable extends Dues with TableInfo<$DuesTable, Due> {
         DriftSqlType.int,
         data['${effectivePrefix}written_off_amount'],
       )!,
+      amountMode: $DuesTable.$converteramountMode.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}amount_mode'],
+        )!,
+      ),
+      percentBp: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}percent_bp'],
+      ),
       periodKey: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}period_key'],
@@ -3699,6 +3738,8 @@ class $DuesTable extends Dues with TableInfo<$DuesTable, Due> {
 
   static JsonTypeConverter2<DueKind, String, String> $converterkind =
       const EnumNameConverter<DueKind>(DueKind.values);
+  static JsonTypeConverter2<AmountMode, String, String> $converteramountMode =
+      const EnumNameConverter<AmountMode>(AmountMode.values);
 }
 
 class Due extends DataClass implements Insertable<Due> {
@@ -3725,6 +3766,13 @@ class Due extends DataClass implements Insertable<Due> {
   /// Amount written off when cancelled (counts as neither paid nor owed).
   final int writtenOffAmount;
 
+  /// Added in schema v5. When not fixed, [totalAmount] stays 0 until the
+  /// money arrives.
+  final AmountMode amountMode;
+
+  /// Percentage x 100 (4000 = 40%), for [AmountMode.percentage].
+  final int? percentBp;
+
   /// For auto-created payday dues: `sourceId:yyyy-MM-dd` to avoid duplicates.
   final String? periodKey;
   final DateTime createdAt;
@@ -3743,6 +3791,8 @@ class Due extends DataClass implements Insertable<Due> {
     this.note,
     this.cancelledAt,
     required this.writtenOffAmount,
+    required this.amountMode,
+    this.percentBp,
     this.periodKey,
     required this.createdAt,
   });
@@ -3777,6 +3827,14 @@ class Due extends DataClass implements Insertable<Due> {
       map['cancelled_at'] = Variable<DateTime>(cancelledAt);
     }
     map['written_off_amount'] = Variable<int>(writtenOffAmount);
+    {
+      map['amount_mode'] = Variable<String>(
+        $DuesTable.$converteramountMode.toSql(amountMode),
+      );
+    }
+    if (!nullToAbsent || percentBp != null) {
+      map['percent_bp'] = Variable<int>(percentBp);
+    }
     if (!nullToAbsent || periodKey != null) {
       map['period_key'] = Variable<String>(periodKey);
     }
@@ -3810,6 +3868,10 @@ class Due extends DataClass implements Insertable<Due> {
           ? const Value.absent()
           : Value(cancelledAt),
       writtenOffAmount: Value(writtenOffAmount),
+      amountMode: Value(amountMode),
+      percentBp: percentBp == null && nullToAbsent
+          ? const Value.absent()
+          : Value(percentBp),
       periodKey: periodKey == null && nullToAbsent
           ? const Value.absent()
           : Value(periodKey),
@@ -3839,6 +3901,10 @@ class Due extends DataClass implements Insertable<Due> {
       note: serializer.fromJson<String?>(json['note']),
       cancelledAt: serializer.fromJson<DateTime?>(json['cancelledAt']),
       writtenOffAmount: serializer.fromJson<int>(json['writtenOffAmount']),
+      amountMode: $DuesTable.$converteramountMode.fromJson(
+        serializer.fromJson<String>(json['amountMode']),
+      ),
+      percentBp: serializer.fromJson<int?>(json['percentBp']),
       periodKey: serializer.fromJson<String?>(json['periodKey']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -3861,6 +3927,10 @@ class Due extends DataClass implements Insertable<Due> {
       'note': serializer.toJson<String?>(note),
       'cancelledAt': serializer.toJson<DateTime?>(cancelledAt),
       'writtenOffAmount': serializer.toJson<int>(writtenOffAmount),
+      'amountMode': serializer.toJson<String>(
+        $DuesTable.$converteramountMode.toJson(amountMode),
+      ),
+      'percentBp': serializer.toJson<int?>(percentBp),
       'periodKey': serializer.toJson<String?>(periodKey),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -3881,6 +3951,8 @@ class Due extends DataClass implements Insertable<Due> {
     Value<String?> note = const Value.absent(),
     Value<DateTime?> cancelledAt = const Value.absent(),
     int? writtenOffAmount,
+    AmountMode? amountMode,
+    Value<int?> percentBp = const Value.absent(),
     Value<String?> periodKey = const Value.absent(),
     DateTime? createdAt,
   }) => Due(
@@ -3900,6 +3972,8 @@ class Due extends DataClass implements Insertable<Due> {
     note: note.present ? note.value : this.note,
     cancelledAt: cancelledAt.present ? cancelledAt.value : this.cancelledAt,
     writtenOffAmount: writtenOffAmount ?? this.writtenOffAmount,
+    amountMode: amountMode ?? this.amountMode,
+    percentBp: percentBp.present ? percentBp.value : this.percentBp,
     periodKey: periodKey.present ? periodKey.value : this.periodKey,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -3933,6 +4007,10 @@ class Due extends DataClass implements Insertable<Due> {
       writtenOffAmount: data.writtenOffAmount.present
           ? data.writtenOffAmount.value
           : this.writtenOffAmount,
+      amountMode: data.amountMode.present
+          ? data.amountMode.value
+          : this.amountMode,
+      percentBp: data.percentBp.present ? data.percentBp.value : this.percentBp,
       periodKey: data.periodKey.present ? data.periodKey.value : this.periodKey,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -3955,6 +4033,8 @@ class Due extends DataClass implements Insertable<Due> {
           ..write('note: $note, ')
           ..write('cancelledAt: $cancelledAt, ')
           ..write('writtenOffAmount: $writtenOffAmount, ')
+          ..write('amountMode: $amountMode, ')
+          ..write('percentBp: $percentBp, ')
           ..write('periodKey: $periodKey, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -3977,6 +4057,8 @@ class Due extends DataClass implements Insertable<Due> {
     note,
     cancelledAt,
     writtenOffAmount,
+    amountMode,
+    percentBp,
     periodKey,
     createdAt,
   );
@@ -3998,6 +4080,8 @@ class Due extends DataClass implements Insertable<Due> {
           other.note == this.note &&
           other.cancelledAt == this.cancelledAt &&
           other.writtenOffAmount == this.writtenOffAmount &&
+          other.amountMode == this.amountMode &&
+          other.percentBp == this.percentBp &&
           other.periodKey == this.periodKey &&
           other.createdAt == this.createdAt);
 }
@@ -4017,6 +4101,8 @@ class DuesCompanion extends UpdateCompanion<Due> {
   final Value<String?> note;
   final Value<DateTime?> cancelledAt;
   final Value<int> writtenOffAmount;
+  final Value<AmountMode> amountMode;
+  final Value<int?> percentBp;
   final Value<String?> periodKey;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
@@ -4035,6 +4121,8 @@ class DuesCompanion extends UpdateCompanion<Due> {
     this.note = const Value.absent(),
     this.cancelledAt = const Value.absent(),
     this.writtenOffAmount = const Value.absent(),
+    this.amountMode = const Value.absent(),
+    this.percentBp = const Value.absent(),
     this.periodKey = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -4054,6 +4142,8 @@ class DuesCompanion extends UpdateCompanion<Due> {
     this.note = const Value.absent(),
     this.cancelledAt = const Value.absent(),
     this.writtenOffAmount = const Value.absent(),
+    this.amountMode = const Value.absent(),
+    this.percentBp = const Value.absent(),
     this.periodKey = const Value.absent(),
     required DateTime createdAt,
     this.rowid = const Value.absent(),
@@ -4080,6 +4170,8 @@ class DuesCompanion extends UpdateCompanion<Due> {
     Expression<String>? note,
     Expression<DateTime>? cancelledAt,
     Expression<int>? writtenOffAmount,
+    Expression<String>? amountMode,
+    Expression<int>? percentBp,
     Expression<String>? periodKey,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
@@ -4100,6 +4192,8 @@ class DuesCompanion extends UpdateCompanion<Due> {
       if (note != null) 'note': note,
       if (cancelledAt != null) 'cancelled_at': cancelledAt,
       if (writtenOffAmount != null) 'written_off_amount': writtenOffAmount,
+      if (amountMode != null) 'amount_mode': amountMode,
+      if (percentBp != null) 'percent_bp': percentBp,
       if (periodKey != null) 'period_key': periodKey,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
@@ -4121,6 +4215,8 @@ class DuesCompanion extends UpdateCompanion<Due> {
     Value<String?>? note,
     Value<DateTime?>? cancelledAt,
     Value<int>? writtenOffAmount,
+    Value<AmountMode>? amountMode,
+    Value<int?>? percentBp,
     Value<String?>? periodKey,
     Value<DateTime>? createdAt,
     Value<int>? rowid,
@@ -4140,6 +4236,8 @@ class DuesCompanion extends UpdateCompanion<Due> {
       note: note ?? this.note,
       cancelledAt: cancelledAt ?? this.cancelledAt,
       writtenOffAmount: writtenOffAmount ?? this.writtenOffAmount,
+      amountMode: amountMode ?? this.amountMode,
+      percentBp: percentBp ?? this.percentBp,
       periodKey: periodKey ?? this.periodKey,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
@@ -4193,6 +4291,14 @@ class DuesCompanion extends UpdateCompanion<Due> {
     if (writtenOffAmount.present) {
       map['written_off_amount'] = Variable<int>(writtenOffAmount.value);
     }
+    if (amountMode.present) {
+      map['amount_mode'] = Variable<String>(
+        $DuesTable.$converteramountMode.toSql(amountMode.value),
+      );
+    }
+    if (percentBp.present) {
+      map['percent_bp'] = Variable<int>(percentBp.value);
+    }
     if (periodKey.present) {
       map['period_key'] = Variable<String>(periodKey.value);
     }
@@ -4222,6 +4328,8 @@ class DuesCompanion extends UpdateCompanion<Due> {
           ..write('note: $note, ')
           ..write('cancelledAt: $cancelledAt, ')
           ..write('writtenOffAmount: $writtenOffAmount, ')
+          ..write('amountMode: $amountMode, ')
+          ..write('percentBp: $percentBp, ')
           ..write('periodKey: $periodKey, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
@@ -9357,6 +9465,1035 @@ class PassEntriesCompanion extends UpdateCompanion<PassEntry> {
   }
 }
 
+class $OldDebtsTable extends OldDebts with TableInfo<$OldDebtsTable, OldDebt> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OldDebtsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _personIdMeta = const VerificationMeta(
+    'personId',
+  );
+  @override
+  late final GeneratedColumn<String> personId = GeneratedColumn<String>(
+    'person_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES people (id)',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<OldKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<OldKind>($OldDebtsTable.$converterkind);
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dueDateMeta = const VerificationMeta(
+    'dueDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> dueDate = GeneratedColumn<DateTime>(
+    'due_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    personId,
+    kind,
+    amount,
+    date,
+    dueDate,
+    note,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'old_debts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OldDebt> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('person_id')) {
+      context.handle(
+        _personIdMeta,
+        personId.isAcceptableOrUnknown(data['person_id']!, _personIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_personIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('due_date')) {
+      context.handle(
+        _dueDateMeta,
+        dueDate.isAcceptableOrUnknown(data['due_date']!, _dueDateMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OldDebt map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OldDebt(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      personId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person_id'],
+      )!,
+      kind: $OldDebtsTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      dueDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}due_date'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $OldDebtsTable createAlias(String alias) {
+    return $OldDebtsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<OldKind, String, String> $converterkind =
+      const EnumNameConverter<OldKind>(OldKind.values);
+}
+
+class OldDebt extends DataClass implements Insertable<OldDebt> {
+  final String id;
+  final String personId;
+  final OldKind kind;
+  final int amount;
+
+  /// When it was lent or borrowed.
+  final DateTime date;
+
+  /// Optional date to be reminded about it.
+  final DateTime? dueDate;
+  final String? note;
+  final DateTime createdAt;
+  const OldDebt({
+    required this.id,
+    required this.personId,
+    required this.kind,
+    required this.amount,
+    required this.date,
+    this.dueDate,
+    this.note,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['person_id'] = Variable<String>(personId);
+    {
+      map['kind'] = Variable<String>($OldDebtsTable.$converterkind.toSql(kind));
+    }
+    map['amount'] = Variable<int>(amount);
+    map['date'] = Variable<DateTime>(date);
+    if (!nullToAbsent || dueDate != null) {
+      map['due_date'] = Variable<DateTime>(dueDate);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  OldDebtsCompanion toCompanion(bool nullToAbsent) {
+    return OldDebtsCompanion(
+      id: Value(id),
+      personId: Value(personId),
+      kind: Value(kind),
+      amount: Value(amount),
+      date: Value(date),
+      dueDate: dueDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueDate),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory OldDebt.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OldDebt(
+      id: serializer.fromJson<String>(json['id']),
+      personId: serializer.fromJson<String>(json['personId']),
+      kind: $OldDebtsTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      amount: serializer.fromJson<int>(json['amount']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      dueDate: serializer.fromJson<DateTime?>(json['dueDate']),
+      note: serializer.fromJson<String?>(json['note']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'personId': serializer.toJson<String>(personId),
+      'kind': serializer.toJson<String>(
+        $OldDebtsTable.$converterkind.toJson(kind),
+      ),
+      'amount': serializer.toJson<int>(amount),
+      'date': serializer.toJson<DateTime>(date),
+      'dueDate': serializer.toJson<DateTime?>(dueDate),
+      'note': serializer.toJson<String?>(note),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  OldDebt copyWith({
+    String? id,
+    String? personId,
+    OldKind? kind,
+    int? amount,
+    DateTime? date,
+    Value<DateTime?> dueDate = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    DateTime? createdAt,
+  }) => OldDebt(
+    id: id ?? this.id,
+    personId: personId ?? this.personId,
+    kind: kind ?? this.kind,
+    amount: amount ?? this.amount,
+    date: date ?? this.date,
+    dueDate: dueDate.present ? dueDate.value : this.dueDate,
+    note: note.present ? note.value : this.note,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  OldDebt copyWithCompanion(OldDebtsCompanion data) {
+    return OldDebt(
+      id: data.id.present ? data.id.value : this.id,
+      personId: data.personId.present ? data.personId.value : this.personId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      date: data.date.present ? data.date.value : this.date,
+      dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
+      note: data.note.present ? data.note.value : this.note,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OldDebt(')
+          ..write('id: $id, ')
+          ..write('personId: $personId, ')
+          ..write('kind: $kind, ')
+          ..write('amount: $amount, ')
+          ..write('date: $date, ')
+          ..write('dueDate: $dueDate, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, personId, kind, amount, date, dueDate, note, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OldDebt &&
+          other.id == this.id &&
+          other.personId == this.personId &&
+          other.kind == this.kind &&
+          other.amount == this.amount &&
+          other.date == this.date &&
+          other.dueDate == this.dueDate &&
+          other.note == this.note &&
+          other.createdAt == this.createdAt);
+}
+
+class OldDebtsCompanion extends UpdateCompanion<OldDebt> {
+  final Value<String> id;
+  final Value<String> personId;
+  final Value<OldKind> kind;
+  final Value<int> amount;
+  final Value<DateTime> date;
+  final Value<DateTime?> dueDate;
+  final Value<String?> note;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const OldDebtsCompanion({
+    this.id = const Value.absent(),
+    this.personId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.date = const Value.absent(),
+    this.dueDate = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OldDebtsCompanion.insert({
+    required String id,
+    required String personId,
+    required OldKind kind,
+    required int amount,
+    required DateTime date,
+    this.dueDate = const Value.absent(),
+    this.note = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       personId = Value(personId),
+       kind = Value(kind),
+       amount = Value(amount),
+       date = Value(date),
+       createdAt = Value(createdAt);
+  static Insertable<OldDebt> custom({
+    Expression<String>? id,
+    Expression<String>? personId,
+    Expression<String>? kind,
+    Expression<int>? amount,
+    Expression<DateTime>? date,
+    Expression<DateTime>? dueDate,
+    Expression<String>? note,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (personId != null) 'person_id': personId,
+      if (kind != null) 'kind': kind,
+      if (amount != null) 'amount': amount,
+      if (date != null) 'date': date,
+      if (dueDate != null) 'due_date': dueDate,
+      if (note != null) 'note': note,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OldDebtsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? personId,
+    Value<OldKind>? kind,
+    Value<int>? amount,
+    Value<DateTime>? date,
+    Value<DateTime?>? dueDate,
+    Value<String?>? note,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return OldDebtsCompanion(
+      id: id ?? this.id,
+      personId: personId ?? this.personId,
+      kind: kind ?? this.kind,
+      amount: amount ?? this.amount,
+      date: date ?? this.date,
+      dueDate: dueDate ?? this.dueDate,
+      note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (personId.present) {
+      map['person_id'] = Variable<String>(personId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $OldDebtsTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (dueDate.present) {
+      map['due_date'] = Variable<DateTime>(dueDate.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OldDebtsCompanion(')
+          ..write('id: $id, ')
+          ..write('personId: $personId, ')
+          ..write('kind: $kind, ')
+          ..write('amount: $amount, ')
+          ..write('date: $date, ')
+          ..write('dueDate: $dueDate, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OldEntriesTable extends OldEntries
+    with TableInfo<$OldEntriesTable, OldEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OldEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _debtIdMeta = const VerificationMeta('debtId');
+  @override
+  late final GeneratedColumn<String> debtId = GeneratedColumn<String>(
+    'debt_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES old_debts (id)',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<OldEntryKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<OldEntryKind>($OldEntriesTable.$converterkind);
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _transactionIdMeta = const VerificationMeta(
+    'transactionId',
+  );
+  @override
+  late final GeneratedColumn<String> transactionId = GeneratedColumn<String>(
+    'transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id)',
+    ),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    debtId,
+    kind,
+    amount,
+    date,
+    transactionId,
+    note,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'old_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OldEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('debt_id')) {
+      context.handle(
+        _debtIdMeta,
+        debtId.isAcceptableOrUnknown(data['debt_id']!, _debtIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_debtIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+        _transactionIdMeta,
+        transactionId.isAcceptableOrUnknown(
+          data['transaction_id']!,
+          _transactionIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OldEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OldEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      debtId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}debt_id'],
+      )!,
+      kind: $OldEntriesTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      transactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transaction_id'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $OldEntriesTable createAlias(String alias) {
+    return $OldEntriesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<OldEntryKind, String, String> $converterkind =
+      const EnumNameConverter<OldEntryKind>(OldEntryKind.values);
+}
+
+class OldEntry extends DataClass implements Insertable<OldEntry> {
+  final String id;
+  final String debtId;
+  final OldEntryKind kind;
+  final int amount;
+  final DateTime date;
+  final String? transactionId;
+  final String? note;
+  final DateTime createdAt;
+  const OldEntry({
+    required this.id,
+    required this.debtId,
+    required this.kind,
+    required this.amount,
+    required this.date,
+    this.transactionId,
+    this.note,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['debt_id'] = Variable<String>(debtId);
+    {
+      map['kind'] = Variable<String>(
+        $OldEntriesTable.$converterkind.toSql(kind),
+      );
+    }
+    map['amount'] = Variable<int>(amount);
+    map['date'] = Variable<DateTime>(date);
+    if (!nullToAbsent || transactionId != null) {
+      map['transaction_id'] = Variable<String>(transactionId);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  OldEntriesCompanion toCompanion(bool nullToAbsent) {
+    return OldEntriesCompanion(
+      id: Value(id),
+      debtId: Value(debtId),
+      kind: Value(kind),
+      amount: Value(amount),
+      date: Value(date),
+      transactionId: transactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionId),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory OldEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OldEntry(
+      id: serializer.fromJson<String>(json['id']),
+      debtId: serializer.fromJson<String>(json['debtId']),
+      kind: $OldEntriesTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      amount: serializer.fromJson<int>(json['amount']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      transactionId: serializer.fromJson<String?>(json['transactionId']),
+      note: serializer.fromJson<String?>(json['note']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'debtId': serializer.toJson<String>(debtId),
+      'kind': serializer.toJson<String>(
+        $OldEntriesTable.$converterkind.toJson(kind),
+      ),
+      'amount': serializer.toJson<int>(amount),
+      'date': serializer.toJson<DateTime>(date),
+      'transactionId': serializer.toJson<String?>(transactionId),
+      'note': serializer.toJson<String?>(note),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  OldEntry copyWith({
+    String? id,
+    String? debtId,
+    OldEntryKind? kind,
+    int? amount,
+    DateTime? date,
+    Value<String?> transactionId = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    DateTime? createdAt,
+  }) => OldEntry(
+    id: id ?? this.id,
+    debtId: debtId ?? this.debtId,
+    kind: kind ?? this.kind,
+    amount: amount ?? this.amount,
+    date: date ?? this.date,
+    transactionId: transactionId.present
+        ? transactionId.value
+        : this.transactionId,
+    note: note.present ? note.value : this.note,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  OldEntry copyWithCompanion(OldEntriesCompanion data) {
+    return OldEntry(
+      id: data.id.present ? data.id.value : this.id,
+      debtId: data.debtId.present ? data.debtId.value : this.debtId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      date: data.date.present ? data.date.value : this.date,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
+      note: data.note.present ? data.note.value : this.note,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OldEntry(')
+          ..write('id: $id, ')
+          ..write('debtId: $debtId, ')
+          ..write('kind: $kind, ')
+          ..write('amount: $amount, ')
+          ..write('date: $date, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    debtId,
+    kind,
+    amount,
+    date,
+    transactionId,
+    note,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OldEntry &&
+          other.id == this.id &&
+          other.debtId == this.debtId &&
+          other.kind == this.kind &&
+          other.amount == this.amount &&
+          other.date == this.date &&
+          other.transactionId == this.transactionId &&
+          other.note == this.note &&
+          other.createdAt == this.createdAt);
+}
+
+class OldEntriesCompanion extends UpdateCompanion<OldEntry> {
+  final Value<String> id;
+  final Value<String> debtId;
+  final Value<OldEntryKind> kind;
+  final Value<int> amount;
+  final Value<DateTime> date;
+  final Value<String?> transactionId;
+  final Value<String?> note;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const OldEntriesCompanion({
+    this.id = const Value.absent(),
+    this.debtId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.date = const Value.absent(),
+    this.transactionId = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OldEntriesCompanion.insert({
+    required String id,
+    required String debtId,
+    required OldEntryKind kind,
+    required int amount,
+    required DateTime date,
+    this.transactionId = const Value.absent(),
+    this.note = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       debtId = Value(debtId),
+       kind = Value(kind),
+       amount = Value(amount),
+       date = Value(date),
+       createdAt = Value(createdAt);
+  static Insertable<OldEntry> custom({
+    Expression<String>? id,
+    Expression<String>? debtId,
+    Expression<String>? kind,
+    Expression<int>? amount,
+    Expression<DateTime>? date,
+    Expression<String>? transactionId,
+    Expression<String>? note,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (debtId != null) 'debt_id': debtId,
+      if (kind != null) 'kind': kind,
+      if (amount != null) 'amount': amount,
+      if (date != null) 'date': date,
+      if (transactionId != null) 'transaction_id': transactionId,
+      if (note != null) 'note': note,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OldEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? debtId,
+    Value<OldEntryKind>? kind,
+    Value<int>? amount,
+    Value<DateTime>? date,
+    Value<String?>? transactionId,
+    Value<String?>? note,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return OldEntriesCompanion(
+      id: id ?? this.id,
+      debtId: debtId ?? this.debtId,
+      kind: kind ?? this.kind,
+      amount: amount ?? this.amount,
+      date: date ?? this.date,
+      transactionId: transactionId ?? this.transactionId,
+      note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (debtId.present) {
+      map['debt_id'] = Variable<String>(debtId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $OldEntriesTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<String>(transactionId.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OldEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('debtId: $debtId, ')
+          ..write('kind: $kind, ')
+          ..write('amount: $amount, ')
+          ..write('date: $date, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9381,6 +10518,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $PassThroughsTable passThroughs = $PassThroughsTable(this);
   late final $PassEntriesTable passEntries = $PassEntriesTable(this);
+  late final $OldDebtsTable oldDebts = $OldDebtsTable(this);
+  late final $OldEntriesTable oldEntries = $OldEntriesTable(this);
   late final Index idxTxDate = Index(
     'idx_tx_date',
     'CREATE INDEX idx_tx_date ON transactions (date)',
@@ -9413,6 +10552,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_pass_entries_pass',
     'CREATE INDEX idx_pass_entries_pass ON pass_entries (pass_id)',
   );
+  late final Index idxOldEntriesDebt = Index(
+    'idx_old_entries_debt',
+    'CREATE INDEX idx_old_entries_debt ON old_entries (debt_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -9433,6 +10576,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     notificationLog,
     passThroughs,
     passEntries,
+    oldDebts,
+    oldEntries,
     idxTxDate,
     idxTxAccount,
     idxTxToAccount,
@@ -9441,6 +10586,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxAllocSource,
     idxDueEventsDue,
     idxPassEntriesPass,
+    idxOldEntriesDebt,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -13246,6 +14392,25 @@ final class $$PeopleTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$OldDebtsTable, List<OldDebt>> _oldDebtsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.oldDebts,
+    aliasName: 'people__id__old_debts__person_id',
+  );
+
+  $$OldDebtsTableProcessedTableManager get oldDebtsRefs {
+    final manager = $$OldDebtsTableTableManager(
+      $_db,
+      $_db.oldDebts,
+    ).filter((f) => f.personId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_oldDebtsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$PeopleTableFilterComposer
@@ -13406,6 +14571,31 @@ class $$PeopleTableFilterComposer
           }) => $$PassThroughsTableFilterComposer(
             $db: $db,
             $table: $db.passThroughs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> oldDebtsRefs(
+    Expression<bool> Function($$OldDebtsTableFilterComposer f) f,
+  ) {
+    final $$OldDebtsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oldDebts,
+      getReferencedColumn: (t) => t.personId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OldDebtsTableFilterComposer(
+            $db: $db,
+            $table: $db.oldDebts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -13638,6 +14828,31 @@ class $$PeopleTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> oldDebtsRefs<T extends Object>(
+    Expression<T> Function($$OldDebtsTableAnnotationComposer a) f,
+  ) {
+    final $$OldDebtsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oldDebts,
+      getReferencedColumn: (t) => t.personId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OldDebtsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oldDebts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$PeopleTableTableManager
@@ -13659,6 +14874,7 @@ class $$PeopleTableTableManager
             bool transactionsRefs,
             bool passesLent,
             bool passesReceived,
+            bool oldDebtsRefs,
           })
         > {
   $$PeopleTableTableManager(_$AppDatabase db, $PeopleTable table)
@@ -13731,6 +14947,7 @@ class $$PeopleTableTableManager
                 transactionsRefs = false,
                 passesLent = false,
                 passesReceived = false,
+                oldDebtsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -13739,6 +14956,7 @@ class $$PeopleTableTableManager
                     if (transactionsRefs) db.transactions,
                     if (passesLent) db.passThroughs,
                     if (passesReceived) db.passThroughs,
+                    if (oldDebtsRefs) db.oldDebts,
                   ],
                   addJoins:
                       <
@@ -13844,6 +15062,26 @@ class $$PeopleTableTableManager
                           referencedColumn: 'for_person_id',
                           typedResults: items,
                         ),
+                      if (oldDebtsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          PeopleData,
+                          $PeopleTable,
+                          OldDebt,
+                          $OldDebtsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PeopleTableReferences
+                              ._oldDebtsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PeopleTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).oldDebtsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'person_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -13870,6 +15108,7 @@ typedef $$PeopleTableProcessedTableManager =
         bool transactionsRefs,
         bool passesLent,
         bool passesReceived,
+        bool oldDebtsRefs,
       })
     >;
 typedef $$DuesTableCreateCompanionBuilder = DuesCompanion Function({
@@ -13887,6 +15126,8 @@ typedef $$DuesTableCreateCompanionBuilder = DuesCompanion Function({
   Value<String?> note,
   Value<DateTime?> cancelledAt,
   Value<int> writtenOffAmount,
+  Value<AmountMode> amountMode,
+  Value<int?> percentBp,
   Value<String?> periodKey,
   required DateTime createdAt,
   Value<int> rowid,
@@ -13906,6 +15147,8 @@ typedef $$DuesTableUpdateCompanionBuilder = DuesCompanion Function({
   Value<String?> note,
   Value<DateTime?> cancelledAt,
   Value<int> writtenOffAmount,
+  Value<AmountMode> amountMode,
+  Value<int?> percentBp,
   Value<String?> periodKey,
   Value<DateTime> createdAt,
   Value<int> rowid,
@@ -14064,6 +15307,17 @@ class $$DuesTableFilterComposer extends Composer<_$AppDatabase, $DuesTable> {
 
   ColumnFilters<int> get writtenOffAmount => $composableBuilder(
     column: $table.writtenOffAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<AmountMode, AmountMode, String>
+  get amountMode => $composableBuilder(
+    column: $table.amountMode,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get percentBp => $composableBuilder(
+    column: $table.percentBp,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -14260,6 +15514,16 @@ class $$DuesTableOrderingComposer extends Composer<_$AppDatabase, $DuesTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get amountMode => $composableBuilder(
+    column: $table.amountMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get percentBp => $composableBuilder(
+    column: $table.percentBp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get periodKey => $composableBuilder(
     column: $table.periodKey,
     builder: (column) => ColumnOrderings(column),
@@ -14395,6 +15659,15 @@ class $$DuesTableAnnotationComposer
     column: $table.writtenOffAmount,
     builder: (column) => column,
   );
+
+  GeneratedColumnWithTypeConverter<AmountMode, String> get amountMode =>
+      $composableBuilder(
+        column: $table.amountMode,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<int> get percentBp =>
+      $composableBuilder(column: $table.percentBp, builder: (column) => column);
 
   GeneratedColumn<String> get periodKey =>
       $composableBuilder(column: $table.periodKey, builder: (column) => column);
@@ -14570,6 +15843,8 @@ class $$DuesTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<DateTime?> cancelledAt = const Value.absent(),
                 Value<int> writtenOffAmount = const Value.absent(),
+                Value<AmountMode> amountMode = const Value.absent(),
+                Value<int?> percentBp = const Value.absent(),
                 Value<String?> periodKey = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -14588,6 +15863,8 @@ class $$DuesTableTableManager
                 note: note,
                 cancelledAt: cancelledAt,
                 writtenOffAmount: writtenOffAmount,
+                amountMode: amountMode,
+                percentBp: percentBp,
                 periodKey: periodKey,
                 createdAt: createdAt,
                 rowid: rowid,
@@ -14608,6 +15885,8 @@ class $$DuesTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<DateTime?> cancelledAt = const Value.absent(),
                 Value<int> writtenOffAmount = const Value.absent(),
+                Value<AmountMode> amountMode = const Value.absent(),
+                Value<int?> percentBp = const Value.absent(),
                 Value<String?> periodKey = const Value.absent(),
                 required DateTime createdAt,
                 Value<int> rowid = const Value.absent(),
@@ -14626,6 +15905,8 @@ class $$DuesTableTableManager
                 note: note,
                 cancelledAt: cancelledAt,
                 writtenOffAmount: writtenOffAmount,
+                amountMode: amountMode,
+                percentBp: percentBp,
                 periodKey: periodKey,
                 createdAt: createdAt,
                 rowid: rowid,
@@ -15644,6 +16925,24 @@ final class $$TransactionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$OldEntriesTable, List<OldEntry>>
+  _oldEntriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.oldEntries,
+    aliasName: 'transactions__id__old_entries__transaction_id',
+  );
+
+  $$OldEntriesTableProcessedTableManager get oldEntriesRefs {
+    final manager = $$OldEntriesTableTableManager(
+      $_db,
+      $_db.oldEntries,
+    ).filter((f) => f.transactionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_oldEntriesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$TransactionsTableFilterComposer
@@ -15896,6 +17195,31 @@ class $$TransactionsTableFilterComposer
           }) => $$PassEntriesTableFilterComposer(
             $db: $db,
             $table: $db.passEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> oldEntriesRefs(
+    Expression<bool> Function($$OldEntriesTableFilterComposer f) f,
+  ) {
+    final $$OldEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oldEntries,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OldEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.oldEntries,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -16332,6 +17656,31 @@ class $$TransactionsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> oldEntriesRefs<T extends Object>(
+    Expression<T> Function($$OldEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$OldEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oldEntries,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OldEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oldEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TransactionsTableTableManager
@@ -16357,6 +17706,7 @@ class $$TransactionsTableTableManager
             bool transactionAllocationsRefs,
             bool dueEventsRefs,
             bool passEntriesRefs,
+            bool oldEntriesRefs,
           })
         > {
   $$TransactionsTableTableManager(_$AppDatabase db, $TransactionsTable table)
@@ -16453,6 +17803,7 @@ class $$TransactionsTableTableManager
                 transactionAllocationsRefs = false,
                 dueEventsRefs = false,
                 passEntriesRefs = false,
+                oldEntriesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -16460,6 +17811,7 @@ class $$TransactionsTableTableManager
                     if (transactionAllocationsRefs) db.transactionAllocations,
                     if (dueEventsRefs) db.dueEvents,
                     if (passEntriesRefs) db.passEntries,
+                    if (oldEntriesRefs) db.oldEntries,
                   ],
                   addJoins:
                       <
@@ -16608,6 +17960,26 @@ class $$TransactionsTableTableManager
                           referencedColumn: 'transaction_id',
                           typedResults: items,
                         ),
+                      if (oldEntriesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Transaction,
+                          $TransactionsTable,
+                          OldEntry,
+                          $OldEntriesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._oldEntriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).oldEntriesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'transaction_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -16638,6 +18010,7 @@ typedef $$TransactionsTableProcessedTableManager =
         bool transactionAllocationsRefs,
         bool dueEventsRefs,
         bool passEntriesRefs,
+        bool oldEntriesRefs,
       })
     >;
 typedef $$TransactionAllocationsTableCreateCompanionBuilder =
@@ -19655,6 +21028,921 @@ typedef $$PassEntriesTableProcessedTableManager =
       PassEntry,
       PrefetchHooks Function({bool passId, bool transactionId})
     >;
+typedef $$OldDebtsTableCreateCompanionBuilder = OldDebtsCompanion Function({
+  required String id,
+  required String personId,
+  required OldKind kind,
+  required int amount,
+  required DateTime date,
+  Value<DateTime?> dueDate,
+  Value<String?> note,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$OldDebtsTableUpdateCompanionBuilder = OldDebtsCompanion Function({
+  Value<String> id,
+  Value<String> personId,
+  Value<OldKind> kind,
+  Value<int> amount,
+  Value<DateTime> date,
+  Value<DateTime?> dueDate,
+  Value<String?> note,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+final class $$OldDebtsTableReferences
+    extends BaseReferences<_$AppDatabase, $OldDebtsTable, OldDebt> {
+  $$OldDebtsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $PeopleTable _personIdTable(_$AppDatabase db) =>
+      db.people.createAlias('old_debts__person_id__people__id');
+
+  $$PeopleTableProcessedTableManager get personId {
+    final $_column = $_itemColumn<String>('person_id')!;
+
+    final manager = $$PeopleTableTableManager(
+      $_db,
+      $_db.people,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_personIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$OldEntriesTable, List<OldEntry>>
+  _oldEntriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.oldEntries,
+    aliasName: 'old_debts__id__old_entries__debt_id',
+  );
+
+  $$OldEntriesTableProcessedTableManager get oldEntriesRefs {
+    final manager = $$OldEntriesTableTableManager(
+      $_db,
+      $_db.oldEntries,
+    ).filter((f) => f.debtId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_oldEntriesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$OldDebtsTableFilterComposer
+    extends Composer<_$AppDatabase, $OldDebtsTable> {
+  $$OldDebtsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<OldKind, OldKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dueDate => $composableBuilder(
+    column: $table.dueDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$PeopleTableFilterComposer get personId {
+    final $$PeopleTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.personId,
+      referencedTable: $db.people,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PeopleTableFilterComposer(
+            $db: $db,
+            $table: $db.people,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> oldEntriesRefs(
+    Expression<bool> Function($$OldEntriesTableFilterComposer f) f,
+  ) {
+    final $$OldEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oldEntries,
+      getReferencedColumn: (t) => t.debtId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OldEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.oldEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$OldDebtsTableOrderingComposer
+    extends Composer<_$AppDatabase, $OldDebtsTable> {
+  $$OldDebtsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get dueDate => $composableBuilder(
+    column: $table.dueDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$PeopleTableOrderingComposer get personId {
+    final $$PeopleTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.personId,
+      referencedTable: $db.people,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PeopleTableOrderingComposer(
+            $db: $db,
+            $table: $db.people,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OldDebtsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OldDebtsTable> {
+  $$OldDebtsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<OldKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get dueDate =>
+      $composableBuilder(column: $table.dueDate, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$PeopleTableAnnotationComposer get personId {
+    final $$PeopleTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.personId,
+      referencedTable: $db.people,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PeopleTableAnnotationComposer(
+            $db: $db,
+            $table: $db.people,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> oldEntriesRefs<T extends Object>(
+    Expression<T> Function($$OldEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$OldEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oldEntries,
+      getReferencedColumn: (t) => t.debtId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OldEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oldEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$OldDebtsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OldDebtsTable,
+          OldDebt,
+          $$OldDebtsTableFilterComposer,
+          $$OldDebtsTableOrderingComposer,
+          $$OldDebtsTableAnnotationComposer,
+          $$OldDebtsTableCreateCompanionBuilder,
+          $$OldDebtsTableUpdateCompanionBuilder,
+          (OldDebt, $$OldDebtsTableReferences),
+          OldDebt,
+          PrefetchHooks Function({bool personId, bool oldEntriesRefs})
+        > {
+  $$OldDebtsTableTableManager(_$AppDatabase db, $OldDebtsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OldDebtsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OldDebtsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OldDebtsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> personId = const Value.absent(),
+                Value<OldKind> kind = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<DateTime?> dueDate = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OldDebtsCompanion(
+                id: id,
+                personId: personId,
+                kind: kind,
+                amount: amount,
+                date: date,
+                dueDate: dueDate,
+                note: note,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String personId,
+                required OldKind kind,
+                required int amount,
+                required DateTime date,
+                Value<DateTime?> dueDate = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => OldDebtsCompanion.insert(
+                id: id,
+                personId: personId,
+                kind: kind,
+                amount: amount,
+                date: date,
+                dueDate: dueDate,
+                note: note,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OldDebtsTable, OldDebt>(table),
+                  $$OldDebtsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({personId = false, oldEntriesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (oldEntriesRefs) db.oldEntries],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (personId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.personId,
+                        referencedTable: $$OldDebtsTableReferences
+                            ._personIdTable(db),
+                        referencedColumn: $$OldDebtsTableReferences
+                            ._personIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (oldEntriesRefs)
+                    await $_getPrefetchedDataByColumns<
+                      OldDebt,
+                      $OldDebtsTable,
+                      OldEntry,
+                      $OldEntriesTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$OldDebtsTableReferences
+                          ._oldEntriesRefsTable(db),
+                      managerFromTypedResult: (p0) => $$OldDebtsTableReferences(
+                        db,
+                        table,
+                        p0,
+                      ).oldEntriesRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'debt_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$OldDebtsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OldDebtsTable,
+      OldDebt,
+      $$OldDebtsTableFilterComposer,
+      $$OldDebtsTableOrderingComposer,
+      $$OldDebtsTableAnnotationComposer,
+      $$OldDebtsTableCreateCompanionBuilder,
+      $$OldDebtsTableUpdateCompanionBuilder,
+      (OldDebt, $$OldDebtsTableReferences),
+      OldDebt,
+      PrefetchHooks Function({bool personId, bool oldEntriesRefs})
+    >;
+typedef $$OldEntriesTableCreateCompanionBuilder = OldEntriesCompanion Function({
+  required String id,
+  required String debtId,
+  required OldEntryKind kind,
+  required int amount,
+  required DateTime date,
+  Value<String?> transactionId,
+  Value<String?> note,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$OldEntriesTableUpdateCompanionBuilder = OldEntriesCompanion Function({
+  Value<String> id,
+  Value<String> debtId,
+  Value<OldEntryKind> kind,
+  Value<int> amount,
+  Value<DateTime> date,
+  Value<String?> transactionId,
+  Value<String?> note,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+final class $$OldEntriesTableReferences
+    extends BaseReferences<_$AppDatabase, $OldEntriesTable, OldEntry> {
+  $$OldEntriesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $OldDebtsTable _debtIdTable(_$AppDatabase db) =>
+      db.oldDebts.createAlias('old_entries__debt_id__old_debts__id');
+
+  $$OldDebtsTableProcessedTableManager get debtId {
+    final $_column = $_itemColumn<String>('debt_id')!;
+
+    final manager = $$OldDebtsTableTableManager(
+      $_db,
+      $_db.oldDebts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_debtIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TransactionsTable _transactionIdTable(_$AppDatabase db) => db
+      .transactions
+      .createAlias('old_entries__transaction_id__transactions__id');
+
+  $$TransactionsTableProcessedTableManager? get transactionId {
+    final $_column = $_itemColumn<String>('transaction_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_transactionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$OldEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $OldEntriesTable> {
+  $$OldEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<OldEntryKind, OldEntryKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$OldDebtsTableFilterComposer get debtId {
+    final $$OldDebtsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.debtId,
+      referencedTable: $db.oldDebts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OldDebtsTableFilterComposer(
+            $db: $db,
+            $table: $db.oldDebts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableFilterComposer get transactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OldEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $OldEntriesTable> {
+  $$OldEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$OldDebtsTableOrderingComposer get debtId {
+    final $$OldDebtsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.debtId,
+      referencedTable: $db.oldDebts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OldDebtsTableOrderingComposer(
+            $db: $db,
+            $table: $db.oldDebts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableOrderingComposer get transactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OldEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OldEntriesTable> {
+  $$OldEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<OldEntryKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$OldDebtsTableAnnotationComposer get debtId {
+    final $$OldDebtsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.debtId,
+      referencedTable: $db.oldDebts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OldDebtsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oldDebts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableAnnotationComposer get transactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OldEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OldEntriesTable,
+          OldEntry,
+          $$OldEntriesTableFilterComposer,
+          $$OldEntriesTableOrderingComposer,
+          $$OldEntriesTableAnnotationComposer,
+          $$OldEntriesTableCreateCompanionBuilder,
+          $$OldEntriesTableUpdateCompanionBuilder,
+          (OldEntry, $$OldEntriesTableReferences),
+          OldEntry,
+          PrefetchHooks Function({bool debtId, bool transactionId})
+        > {
+  $$OldEntriesTableTableManager(_$AppDatabase db, $OldEntriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OldEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OldEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OldEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> debtId = const Value.absent(),
+                Value<OldEntryKind> kind = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<String?> transactionId = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OldEntriesCompanion(
+                id: id,
+                debtId: debtId,
+                kind: kind,
+                amount: amount,
+                date: date,
+                transactionId: transactionId,
+                note: note,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String debtId,
+                required OldEntryKind kind,
+                required int amount,
+                required DateTime date,
+                Value<String?> transactionId = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => OldEntriesCompanion.insert(
+                id: id,
+                debtId: debtId,
+                kind: kind,
+                amount: amount,
+                date: date,
+                transactionId: transactionId,
+                note: note,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OldEntriesTable, OldEntry>(table),
+                  $$OldEntriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({debtId = false, transactionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (debtId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.debtId,
+                        referencedTable: $$OldEntriesTableReferences
+                            ._debtIdTable(db),
+                        referencedColumn: $$OldEntriesTableReferences
+                            ._debtIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (transactionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.transactionId,
+                        referencedTable: $$OldEntriesTableReferences
+                            ._transactionIdTable(db),
+                        referencedColumn: $$OldEntriesTableReferences
+                            ._transactionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$OldEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OldEntriesTable,
+      OldEntry,
+      $$OldEntriesTableFilterComposer,
+      $$OldEntriesTableOrderingComposer,
+      $$OldEntriesTableAnnotationComposer,
+      $$OldEntriesTableCreateCompanionBuilder,
+      $$OldEntriesTableUpdateCompanionBuilder,
+      (OldEntry, $$OldEntriesTableReferences),
+      OldEntry,
+      PrefetchHooks Function({bool debtId, bool transactionId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -19694,4 +21982,8 @@ class $AppDatabaseManager {
       $$PassThroughsTableTableManager(_db, _db.passThroughs);
   $$PassEntriesTableTableManager get passEntries =>
       $$PassEntriesTableTableManager(_db, _db.passEntries);
+  $$OldDebtsTableTableManager get oldDebts =>
+      $$OldDebtsTableTableManager(_db, _db.oldDebts);
+  $$OldEntriesTableTableManager get oldEntries =>
+      $$OldEntriesTableTableManager(_db, _db.oldEntries);
 }

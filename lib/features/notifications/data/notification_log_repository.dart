@@ -197,6 +197,7 @@ class NotificationLogRepository {
     required Set<String> subscriptionIds,
     required Set<String> reminderIds,
     Set<String> openPassIds = const {},
+    Set<String> openOldIds = const {},
     DateTime? now,
   }) async {
     final current = now ?? DateTime.now();
@@ -215,7 +216,8 @@ class NotificationLogRepository {
           (p.startsWith('reminder:') &&
               !reminderIds.contains(p.substring(9))) ||
           (p.startsWith('pay:') && !reminderIds.contains(p.substring(4))) ||
-          (p.startsWith('pass:') && !openPassIds.contains(p.substring(5)));
+          (p.startsWith('pass:') && !openPassIds.contains(p.substring(5))) ||
+          (p.startsWith('old:') && !openOldIds.contains(p.substring(4)));
       if (gone) await handleByKey(r.key, now: current);
     }
   }

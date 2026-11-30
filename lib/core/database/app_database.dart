@@ -24,6 +24,8 @@ part 'app_database.g.dart';
     NotificationLog,
     PassThroughs,
     PassEntries,
+    OldDebts,
+    OldEntries,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -36,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this and add a step in [migration] for every schema change.
   /// Also run `dart run drift_dev schema dump` to save the new version.
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -61,6 +63,14 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(passThroughs);
         await m.createTable(passEntries);
         await m.createIndex(idxPassEntriesPass);
+      }
+      if (from < 5) {
+        // v5: flexible expected income, and old money.
+        await m.addColumn(dues, dues.amountMode);
+        await m.addColumn(dues, dues.percentBp);
+        await m.createTable(oldDebts);
+        await m.createTable(oldEntries);
+        await m.createIndex(idxOldEntriesDebt);
       }
     },
     beforeOpen: (details) async {
